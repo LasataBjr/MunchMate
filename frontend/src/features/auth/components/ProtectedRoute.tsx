@@ -1,7 +1,12 @@
+
 import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "../../../app/providers/AuthProvider";
 
-function ProtectedRoute() {
+type ProtectedRouteProps = {
+  requiredRole: "Customer" | "Admin";
+};
+
+function ProtectedRoute({ requiredRole }: ProtectedRouteProps) {
   const { user, isLoading } = useAuth();
   const location = useLocation();
 
@@ -14,19 +19,26 @@ function ProtectedRoute() {
     );
   }
 
-  // Redirect users who are not logged in.
+  // Redirect users who are not logged in
   if (!user) {
     return (
-      <Navigate
-        to="/login"
-        replace
+      <Navigate to="/login" replace
         state={{ from: location }}
       />
     );
   }
 
-  // Customer portal is only for customer accounts.
-  if (user.role !== "Customer" || !user.customer_id) {
+  // Reject users who have the wrong role.
+  if (user.role !== requiredRole) {
+    return (
+      <Navigate to={user.role === "Admin" ? "/admin" : "/customer"}
+        replace
+      />
+    );
+  }
+
+  // Customer accounts must have a customer profile.
+  if (requiredRole === "Customer" && !user.customer_id) {
     return <Navigate to="/" replace />;
   }
 

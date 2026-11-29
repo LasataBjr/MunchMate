@@ -45,12 +45,11 @@ function LoginPage() {
     try {
       const user = await login({ email: email.trim(), password })
 
-      if (user.role !== 'Customer' || !user.customer_id) {
-        setError('This login is for customer accounts. Please use a customer account.')
-        return
+      if (user.role === "Admin") {
+        navigate("/admin", { replace: true });
+      } else {
+        navigate("/customer", { replace: true });
       }
-
-      navigate(destination, { replace: true })
     } catch (err) {
       if (isAxiosError(err)) {
         setError(

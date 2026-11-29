@@ -57,7 +57,7 @@ export const router = createBrowserRouter([
     ],
   },
   {
-    element: <ProtectedRoute />,
+    element: <ProtectedRoute requiredRole="Customer"/>,
     children: [
       {
         path: "/customer",
@@ -86,30 +86,35 @@ export const router = createBrowserRouter([
     ],
   },
   {
-    path: "/admin",
-    element: <AdminLayout />,
+    element: <ProtectedRoute requiredRole="Admin"/>,
     children: [
-      { index: true, element: <PlaceholderPage title="Admin Dashboard" /> },
-      {
-        path: "machines",
-        element: <PlaceholderPage title="Machine Models" />,
+    {
+      path: "/admin",
+      element: <AdminLayout />,
+        children: [
+          { index: true, element: <PlaceholderPage title="Admin Dashboard" /> },
+          {
+            path: "machines",
+            element: <PlaceholderPage title="Machine Models" />,
+          },
+          {
+            path: "inventory",
+            element: <PlaceholderPage title="Machine Inventory" />,
+          },
+          { path: "customers", element: <PlaceholderPage title="Customers" /> },
+          { path: "enquiries", element: <PlaceholderPage title="Enquiries" /> },
+          { path: "quotations", element: <PlaceholderPage title="Quotations" /> },
+          { path: "orders", element: <PlaceholderPage title="Orders" /> },
+          { path: "payments", element: <PlaceholderPage title="Payments" /> },
+          { path: "deliveries", element: <PlaceholderPage title="Deliveries" /> },
+          {
+            path: "installations",
+            element: <PlaceholderPage title="Installations" />,
+          },
+          { path: "staff", element: <PlaceholderPage title="Staff" /> },
+          { path: "settings", element: <PlaceholderPage title="Settings" /> },
+        ],
       },
-      {
-        path: "inventory",
-        element: <PlaceholderPage title="Machine Inventory" />,
-      },
-      { path: "customers", element: <PlaceholderPage title="Customers" /> },
-      { path: "enquiries", element: <PlaceholderPage title="Enquiries" /> },
-      { path: "quotations", element: <PlaceholderPage title="Quotations" /> },
-      { path: "orders", element: <PlaceholderPage title="Orders" /> },
-      { path: "payments", element: <PlaceholderPage title="Payments" /> },
-      { path: "deliveries", element: <PlaceholderPage title="Deliveries" /> },
-      {
-        path: "installations",
-        element: <PlaceholderPage title="Installations" />,
-      },
-      { path: "staff", element: <PlaceholderPage title="Staff" /> },
-      { path: "settings", element: <PlaceholderPage title="Settings" /> },
     ],
   },
   {
