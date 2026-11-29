@@ -1,3 +1,4 @@
+
 import { Router } from "express";
 
 import {
@@ -8,40 +9,33 @@ import {
   getDeliveriesController,
   getDeliveryByIdController,
   updateDeliveryScheduleController,
+  getMyDeliveriesController,
+  getMyDeliveryByIdController,
 } from "../controllers/delivery.controller.js";
+
 import { requireAuth } from "../middleware/auth.middleware.js";
 import { requireRole } from "../middleware/role.middleware.js";
 
-// Use the same requireAuth and requireRole imports
-// as src/routes/inventory.routes.ts.
-
 const router = Router();
 
-// All delivery endpoints require an authenticated Admin.
-router.use(requireAuth, requireRole("Admin"));
+// Customer-only routes
+router.get("/my", requireAuth, requireRole("Customer"), getMyDeliveriesController);
 
-// Create a delivery.
-router.post("/", createDeliveryController);
+router.get("/my/:id", requireAuth, requireRole("Customer"), getMyDeliveryByIdController);
 
-// Assign reserved machines to a delivery.
-router.post("/:id/items", assignDeliveryItemsController);
+// Admin-only routes
+router.post("/", requireAuth, requireRole("Admin"), createDeliveryController);
 
-// Dispatch a delivery.
-router.patch("/:id/dispatch", dispatchDeliveryController);
+router.post("/:id/items", requireAuth, requireRole("Admin"), assignDeliveryItemsController);
 
-// Confirm an individual machine has been delivered.
-router.patch(
-  "/items/:itemId/delivered",
-  markDeliveryItemDeliveredController
-);
+router.patch("/:id/dispatch", requireAuth, requireRole("Admin"), dispatchDeliveryController);
 
-// List all deliveries.
-router.get("/", getDeliveriesController);
+router.patch("/items/:itemId/delivered", requireAuth, requireRole("Admin"), markDeliveryItemDeliveredController);
 
-// Get one delivery and its assigned machines.
-router.get("/:id", getDeliveryByIdController);
+router.get("/", requireAuth, requireRole("Admin"), getDeliveriesController);
 
-// Update a delivery schedule.
-router.patch("/:id/schedule", updateDeliveryScheduleController);
+router.get("/:id", requireAuth, requireRole("Admin"), getDeliveryByIdController);
+
+router.patch("/:id/schedule", requireAuth, requireRole("Admin"), updateDeliveryScheduleController);
 
 export default router;

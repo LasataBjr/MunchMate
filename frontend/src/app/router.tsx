@@ -26,6 +26,8 @@ import MyOrdersPage from '../features/customer/orders/MyOrdersPage'
 import OrderDetailsPage from '../features/customer/orders/OrderDetailsPage'
 import MyProfilePage from "../features/customer/profile/MyProfilePage";
 import MyPaymentsPage from '../features/customer/payments/MyPaymentPage';
+import MyDeliveriesPage from '../features/customer/deliveries/MyDeliveriesPage';
+import DeliveryDetailsPage from '../features/customer/deliveries/DeliveryDetailsPage'
 
 function PlaceholderPage({ title }: { title: string }) {
   return (
@@ -73,7 +75,10 @@ export const router = createBrowserRouter([
           { path: 'orders/:id', element: <OrderDetailsPage /> },
 
           { path: "payments", element: <MyPaymentsPage /> },
-          { path: "deliveries", element: <PlaceholderPage title="My Deliveries" />, },
+          
+          { path: "deliveries", element: <MyDeliveriesPage /> },
+          { path: "deliveries/:id", element: <DeliveryDetailsPage  /> },
+
           
           { path: "profile", element: <MyProfilePage /> },
         ],

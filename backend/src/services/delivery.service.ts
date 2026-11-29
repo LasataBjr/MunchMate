@@ -628,7 +628,7 @@ export function getDeliveries() {
   `).all();
 }
 
-// Get one delivery with its assigned machines.
+// Get one delivery with its assigned machines
 export function getDeliveryById(deliveryId: number) {
   const delivery = db.prepare(`
     SELECT
@@ -666,6 +666,101 @@ export function getDeliveryById(deliveryId: number) {
     items,
   };
 }
+
+
+// Get all deliveries belonging to one customer
+export function getMyDeliveries(customerId: number) {
+  return db.prepare(`
+    SELECT
+      d.id,
+      d.order_id,
+      d.delivery_number,
+      d.status,
+      d.address_line,
+      d.city,
+      d.district,
+      d.province,
+      d.country,
+      d.tracking_reference,
+      d.scheduled_at,
+      d.delivered_at,
+      d.created_at,
+      o.order_number,
+      COUNT(di.id) AS total_items,
+      COALESCE(
+        SUM(
+          CASE
+            WHEN di.status = 'delivered' THEN 1
+            ELSE 0
+          END
+        ),
+        0
+      ) AS delivered_items
+    FROM deliveries d
+    JOIN orders o ON o.id = d.order_id
+    LEFT JOIN delivery_items di ON di.delivery_id = d.id
+    WHERE o.customer_id = ?
+    GROUP BY d.id
+    ORDER BY d.created_at DESC, d.id DESC
+  `).all(customerId);
+}
+
+// Get one delivery belonging to one customer,
+// including its assigned machines.
+export function getMyDeliveryById(deliveryId: number, customerId: number) {
+  const delivery = db.prepare(`
+    SELECT
+      d.id,
+      d.order_id,
+      d.delivery_number,
+      d.status,
+      d.address_line,
+      d.city,
+      d.district,
+      d.province,
+      d.country,
+      d.tracking_reference,
+      d.scheduled_at,
+      d.delivered_at,
+      d.created_at,
+      o.order_number
+    FROM deliveries d
+    JOIN orders o ON o.id = d.order_id
+    WHERE d.id = ?
+      AND o.customer_id = ?
+  `).get(deliveryId, customerId);
+
+  if (!delivery) {
+    return null;
+  }
+
+  const items = db.prepare(`
+    SELECT
+      di.id,
+      di.reservation_id,
+      di.status,
+      di.dispatched_at,
+      di.delivered_at,
+      mi.serial_number,
+      mi.machine_model_id,
+      mm.name AS machine_model_name
+    FROM delivery_items di
+    JOIN inventory_reservations ir
+      ON ir.id = di.reservation_id
+    JOIN machine_inventory mi
+      ON mi.id = ir.machine_inventory_id
+    JOIN machine_models mm
+      ON mm.id = mi.machine_model_id
+    WHERE di.delivery_id = ?
+    ORDER BY di.id
+  `).all(deliveryId);
+
+  return {
+    ...delivery as object,
+    items,
+  };
+}
+
 
 // Update a delivery schedule.
 export function updateDeliverySchedule(

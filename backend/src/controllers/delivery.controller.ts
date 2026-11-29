@@ -8,6 +8,8 @@ import {
   getDeliveries,
   getDeliveryById,
   updateDeliverySchedule,
+  getMyDeliveries,
+  getMyDeliveryById,
 } from "../services/delivery.service.js";
 
 import {
@@ -57,10 +59,7 @@ function sendDeliveryError(res: Response, code: string) {
 }
 
 // Create a delivery.
-export function createDeliveryController(
-  req: Request,
-  res: Response
-) {
+export function createDeliveryController(req: Request, res: Response) {
   const parsed = createDeliverySchema.safeParse(req.body);
 
   if (!parsed.success) {
@@ -191,10 +190,7 @@ export function markDeliveryItemDeliveredController(
 }
 
 // List all deliveries.
-export function getDeliveriesController(
-  req: Request,
-  res: Response
-) {
+export function getDeliveriesController(req: Request, res: Response) {
   try {
     const deliveries = getDeliveries();
 
@@ -211,10 +207,7 @@ export function getDeliveriesController(
 }
 
 // Get one delivery with its assigned machines.
-export function getDeliveryByIdController(
-  req: Request,
-  res: Response
-) {
+export function getDeliveryByIdController(req: Request, res: Response) {
   const deliveryId = parseId(req.params.id);
 
   if (!deliveryId) {
@@ -246,11 +239,60 @@ export function getDeliveryByIdController(
   }
 }
 
+// Get deliveries belonging only to the logged-in customer.
+export function getMyDeliveriesController(_req: Request, res: Response) {
+  try {
+    const customerId = res.locals.authUser.customer_id as number;
+
+    const deliveries = getMyDeliveries(customerId);
+
+    return res.status(200).json({
+      success: true,
+      count: deliveries.length,
+      deliveries,
+    });
+  } catch {
+    return res.status(500).json({
+      success: false,
+      message: "Failed to retrieve your deliveries",
+    });
+  }
+}
+
+// Get one delivery belonging only to the logged-in customer.
+export function getMyDeliveryByIdController(req: Request, res: Response) {
+  const deliveryId = parseId(req.params.id);
+
+  if (!deliveryId) {
+    return res.status(400).json({
+      success: false,
+      message: "Invalid delivery ID",
+    });
+  }
+
+  try {
+    const customerId = res.locals.authUser.customer_id as number;
+
+    const delivery = getMyDeliveryById(deliveryId, customerId);
+
+    if (!delivery) {
+      return res.status(404).json({
+        success: false,
+        message: "Delivery not found",
+      });
+    }
+
+    return res.status(200).json({ success: true, delivery });
+  } catch {
+    return res.status(500).json({
+      success: false,
+      message: "Failed to retrieve delivery",
+    });
+  }
+}
+
 // Update a delivery schedule.
-export function updateDeliveryScheduleController(
-  req: Request,
-  res: Response
-) {
+export function updateDeliveryScheduleController(req: Request, res: Response) {
   const deliveryId = parseId(req.params.id);
 
   if (!deliveryId) {
