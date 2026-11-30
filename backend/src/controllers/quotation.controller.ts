@@ -49,7 +49,11 @@ export function createQuotationController(req: Request, res: Response) {
   } catch (error) {
     if (error instanceof QuotationServiceError) {
       const statusCode =
-        error.code === "ENQUIRY_NOT_FOUND" ? 404 : 400;
+        error.code === "ENQUIRY_NOT_FOUND"
+          ? 404
+          : error.code === "ENQUIRY_NOT_ELIGIBLE"
+            ? 409
+            : 400;
 
       return res.status(statusCode).json({
         success: false,

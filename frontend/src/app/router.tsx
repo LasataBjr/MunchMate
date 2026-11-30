@@ -19,15 +19,29 @@ import RegisterPage from "../features/auth/register/RegisterPage";
 //Customer Portal
 import DashboardPage from '../features/customer/dashboard/DashboardPage'
 import MyEnquiriesPage from "../features/customer/enquiries/MyEnquiryPage";
-import EnquiryDetailsPage from "../features/customer/enquiries/EnquiryDetailsPage";
+import MyEnquiryDetailsPage from "../features/customer/enquiries/MyEnquiryDetailsPage";
 import MyQuotationsPage from '../features/customer/quotations/MyQuotationsPage';
-import QuotationDetailsPage from '../features/customer/quotations/QuotationDetailsPage';
+import MyQuotationDetailsPage from '../features/customer/quotations/MyQuotationDetailsPage';
 import MyOrdersPage from '../features/customer/orders/MyOrdersPage'
 import OrderDetailsPage from '../features/customer/orders/OrderDetailsPage'
 import MyProfilePage from "../features/customer/profile/MyProfilePage";
 import MyPaymentsPage from '../features/customer/payments/MyPaymentPage';
 import MyDeliveriesPage from '../features/customer/deliveries/MyDeliveriesPage';
 import DeliveryDetailsPage from '../features/customer/deliveries/DeliveryDetailsPage'
+
+//Admin Portal
+import MachineModelsPage from "../features/admin/machine-models/MachineModelsPage";
+import CreateMachineModelPage from "../features/admin/machine-models/CreateMachineModelPage";
+import EditMachineModelPage from "../features/admin/machine-models/EditMachineModelPage";
+import MachineCategoriesPage from "../features/admin/machine-categories/MachineCategoriesPage";
+import CustomersPage from "../features/admin/customers/CustomersPage";
+import CustomerDetailsPage from "../features/admin/customers/CustomerDetailsPage";
+import EnquiriesPage from "../features/admin/enquiries/EnquiriesPage";
+import EnquiryDetailsPage from "../features/admin/enquiries/EnquiryDetailsPage";
+import QuotationListPage from "../features/admin/quotations/QuotationListPage";
+import QuotationDetailsPage from "../features/admin/quotations/QuotationDetailsPage";
+import CreateQuotationPage from "../features/admin/quotations/CreateQuotationPage";
+import EditQuotationPage from "../features/admin/quotations/EditQuotationPage";
 
 function PlaceholderPage({ title }: { title: string }) {
   return (
@@ -66,10 +80,10 @@ export const router = createBrowserRouter([
           { index: true, element: <DashboardPage /> },
           
           { path: "enquiries", element: <MyEnquiriesPage /> },
-          { path: "enquiries/:id", element: <EnquiryDetailsPage /> },
+          { path: "enquiries/:id", element: <MyEnquiryDetailsPage /> },
 
           {path: "quotations", element: <MyQuotationsPage /> },
-          { path: "quotations/:id", element: <QuotationDetailsPage  /> },
+          { path: "quotations/:id", element: <MyQuotationDetailsPage  /> },
           
           { path: 'orders', element: <MyOrdersPage /> },
           { path: 'orders/:id', element: <OrderDetailsPage /> },
@@ -93,17 +107,25 @@ export const router = createBrowserRouter([
       element: <AdminLayout />,
         children: [
           { index: true, element: <PlaceholderPage title="Admin Dashboard" /> },
-          {
-            path: "machines",
-            element: <PlaceholderPage title="Machine Models" />,
-          },
-          {
-            path: "inventory",
-            element: <PlaceholderPage title="Machine Inventory" />,
-          },
-          { path: "customers", element: <PlaceholderPage title="Customers" /> },
-          { path: "enquiries", element: <PlaceholderPage title="Enquiries" /> },
-          { path: "quotations", element: <PlaceholderPage title="Quotations" /> },
+          
+          { path: "machines", element: <MachineModelsPage /> },
+          { path: "machines/new", element: <CreateMachineModelPage /> },
+          { path: "machines/:id/edit", element: <EditMachineModelPage /> },
+          { path: "machine-categories", element: <MachineCategoriesPage />},
+          
+          { path: "inventory", element: <PlaceholderPage title="Machine Inventory" />},
+
+          { path: "customers", element: <CustomersPage /> },
+          { path: "customers/:id", element: <CustomerDetailsPage /> },
+
+          { path: "enquiries", element: <EnquiriesPage /> },
+          { path: "enquiries/:id", element: <EnquiryDetailsPage /> },
+          
+          { path: "quotations", element: <QuotationListPage /> },
+          { path: "quotations/create", element: <CreateQuotationPage /> },
+          { path: "quotations/:id/edit", element: <EditQuotationPage /> },
+          { path: "quotations/:id", element: <QuotationDetailsPage /> },
+
           { path: "orders", element: <PlaceholderPage title="Orders" /> },
           { path: "payments", element: <PlaceholderPage title="Payments" /> },
           { path: "deliveries", element: <PlaceholderPage title="Deliveries" /> },

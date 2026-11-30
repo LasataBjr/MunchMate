@@ -27,7 +27,7 @@ import { getQuotationStatus } from './quotationStatus'
 import { formatPaisa } from '../../../utils/quotationFormatters'
 import { formatDate } from '../../../utils/formatDate'
 
-function QuotationDetailsPage() {
+function MyQuotationDetailsPage() {
   const { id } = useParams<{ id: string }>()
 
   const [quotation, setQuotation] =
@@ -424,4 +424,4 @@ function QuotationDetailsPage() {
   )
 }
 
-export default QuotationDetailsPage;
+export default MyQuotationDetailsPage;

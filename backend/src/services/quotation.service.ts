@@ -8,6 +8,7 @@ export class QuotationServiceError extends Error {
   constructor(
     public code:
       | "ENQUIRY_NOT_FOUND"
+      |"ENQUIRY_NOT_ELIGIBLE"
       | "MACHINE_UNAVAILABLE"
       | "INVALID_DISCOUNT"
       | "INVALID_AMOUNT"
@@ -30,14 +31,6 @@ function generateQuotationNumber(): string {
   return `QUO-${date}-${suffix}`;
 }
 
-// Generate a unique order reference
-function generateOrderNumber(): string {
-  const date = new Date().toISOString().slice(0, 10).replace(/-/g, "");
-
-  const suffix = randomBytes(4).toString("hex").toUpperCase();
-
-  return `ORD-${date}-${suffix}`;
-}
 
 // Create a quotation and all its items atomically.
 export function createQuotation(
@@ -45,17 +38,26 @@ export function createQuotation(
   createdBy: number
 ) {
   const createTransaction = db.transaction(() => {
-    // Verify the enquiry exists.
+    // Verify the enquiry exists and is eligible for a quotation.
     const enquiry = db.prepare(`
-      SELECT id
+      SELECT id, status
       FROM enquiries
       WHERE id = ?
-    `).get(input.enquiry_id);
+    `).get(input.enquiry_id) as
+      | { id: number; status: string }
+      | undefined;
 
     if (!enquiry) {
       throw new QuotationServiceError(
         "ENQUIRY_NOT_FOUND",
         "The selected enquiry does not exist"
+      );
+    }
+
+    if (!["new", "reviewing", "quoted"].includes(enquiry.status)) {
+      throw new QuotationServiceError(
+        "ENQUIRY_NOT_ELIGIBLE",
+        "A quotation cannot be created for this enquiry"
       );
     }
 
@@ -459,10 +461,28 @@ export function updateQuotation(id: number, input: UpdateQuotationInput) {
 }
 
 
-export function updateQuotationStatus(id: number, input: UpdateQuotationStatusInput) {
+
+export function updateQuotationStatus(
+  id: number,
+  input: UpdateQuotationStatusInput
+) {
   const updateTransaction = db.transaction(() => {
-    const quotation = db.prepare(`SELECT id, status FROM quotations WHERE id = ?`).get(id) as
-      | { id: number; status: string }
+    const quotation = db.prepare(`
+      SELECT
+        q.id,
+        q.enquiry_id,
+        q.status,
+        e.status AS enquiry_status
+      FROM quotations q
+      INNER JOIN enquiries e ON e.id = q.enquiry_id
+      WHERE q.id = ?
+    `).get(id) as
+      | {
+          id: number;
+          enquiry_id: number;
+          status: string;
+          enquiry_status: string;
+        }
       | undefined;
 
     if (!quotation) {
@@ -472,7 +492,6 @@ export function updateQuotationStatus(id: number, input: UpdateQuotationStatusIn
       );
     }
 
-    // Only draft quotations can be marked as sent.
     if (quotation.status !== "draft" || input.status !== "sent") {
       throw new QuotationServiceError(
         "INVALID_STATUS_TRANSITION",
@@ -480,13 +499,54 @@ export function updateQuotationStatus(id: number, input: UpdateQuotationStatusIn
       );
     }
 
-    db.prepare(`UPDATE quotations SET status = ? WHERE id = ? AND status = 'draft'`).run(input.status, id);
+    if (
+      !["new", "reviewing", "quoted"].includes(
+        quotation.enquiry_status
+      )
+    ) {
+      throw new QuotationServiceError(
+        "ENQUIRY_NOT_ELIGIBLE",
+        "This enquiry cannot receive a quotation"
+      );
+    }
+
+    // Supersede previously sent quotations for this enquiry.
+    db.prepare(`
+      UPDATE quotations
+      SET status = 'superseded'
+      WHERE enquiry_id = ?
+        AND status = 'sent'
+    `).run(quotation.enquiry_id);
+
+    // Send the new quotation.
+    const result = db.prepare(`
+      UPDATE quotations
+      SET status = 'sent'
+      WHERE id = ?
+        AND status = 'draft'
+    `).run(id);
+
+    if (result.changes !== 1) {
+      throw new QuotationServiceError(
+        "INVALID_STATUS_TRANSITION",
+        "Quotation could not be sent"
+      );
+    }
+
+    // Update the enquiry status in the same transaction.
+    db.prepare(`
+      UPDATE enquiries
+      SET status = 'quoted',
+          updated_at = CURRENT_TIMESTAMP
+      WHERE id = ?
+    `).run(quotation.enquiry_id);
   });
 
   updateTransaction();
 
   return getQuotationById(id);
 }
+
 
 // Get quotations belonging only to the specified customer.
 export function getMyQuotations(customerId: number) {
@@ -570,30 +630,32 @@ export function getMyQuotationById(id: number, customerId: number) {
   };
 }
 
-// Customer accepts or rejects the entire quotation
-export function decideQuotation(id: number, customerId: number, decision: "accepted" | "rejected") {
+
+// Customer accepts or rejects the entire quotation.
+// Accepting a quotation does NOT automatically create an order.
+export function decideQuotation(
+  id: number,
+  customerId: number,
+  decision: "accepted" | "rejected"
+) {
   const decisionTransaction = db.transaction(() => {
+    // Find the quotation and verify that it belongs to this customer.
     const quotation = db.prepare(`
       SELECT
         q.id,
         q.status,
-        q.subtotal_paisa,
-        q.discount_paisa,
-        q.tax_amount_paisa,
-        q.total_amount_paisa,
-        e.customer_id
+        q.enquiry_id,
+        e.status AS enquiry_status
       FROM quotations q
       INNER JOIN enquiries e ON e.id = q.enquiry_id
-      WHERE q.id = ? AND e.customer_id = ?
+      WHERE q.id = ?
+        AND e.customer_id = ?
     `).get(id, customerId) as
       | {
           id: number;
           status: string;
-          subtotal_paisa: number;
-          discount_paisa: number;
-          tax_amount_paisa: number;
-          total_amount_paisa: number;
-          customer_id: number;
+          enquiry_id: number;
+          enquiry_status: string;
         }
       | undefined;
 
@@ -605,6 +667,7 @@ export function decideQuotation(id: number, customerId: number, decision: "accep
       );
     }
 
+    // Only a sent quotation can receive a customer decision.
     if (quotation.status !== "sent") {
       throw new QuotationServiceError(
         "INVALID_STATUS_TRANSITION",
@@ -612,68 +675,12 @@ export function decideQuotation(id: number, customerId: number, decision: "accep
       );
     }
 
-    if (decision === "accepted") {
-      const existingOrder = db.prepare(`
-        SELECT id
-        FROM orders
-        WHERE quotation_id = ?
-      `).get(id);
-
-      if (existingOrder) {
-        throw new QuotationServiceError(
-          "INVALID_STATUS_TRANSITION",
-          "An order already exists for this quotation"
-        );
-      }
-
-      // Create the order using the accepted quotation's saved totals.
-      const orderNumber = generateOrderNumber();
-
-      const orderResult = db.prepare(`
-        INSERT INTO orders (
-          customer_id,
-          quotation_id,
-          order_number,
-          subtotal_paisa,
-          discount_paisa,
-          tax_amount_paisa,
-          total_amount_paisa
-        )
-        VALUES (?, ?, ?, ?, ?, ?, ?)
-      `).run(
-        quotation.customer_id,
-        quotation.id,
-        orderNumber,
-        quotation.subtotal_paisa,
-        quotation.discount_paisa,
-        quotation.tax_amount_paisa,
-        quotation.total_amount_paisa
+    // The enquiry must still be awaiting the customer's decision.
+    if (quotation.enquiry_status !== "quoted") {
+      throw new QuotationServiceError(
+        "INVALID_STATUS_TRANSITION",
+        "This enquiry is no longer awaiting a quotation decision"
       );
-
-      const orderId = Number(orderResult.lastInsertRowid);
-
-      // Copy the quotation items into the new order.
-      db.prepare(`
-        INSERT INTO order_items (
-          order_id,
-          quotation_item_id,
-          machine_model_id,
-          description,
-          quantity,
-          unit_price_paisa,
-          line_total_paisa
-        )
-        SELECT
-          ?,
-          qi.id,
-          qi.machine_model_id,
-          qi.description,
-          qi.quantity,
-          qi.unit_price_paisa,
-          qi.line_total_paisa
-        FROM quotation_items qi
-        WHERE qi.quotation_id = ?
-      `).run(orderId, quotation.id);
     }
 
     // Record the customer's decision.
@@ -696,6 +703,28 @@ export function decideQuotation(id: number, customerId: number, decision: "accep
         "This quotation has already received a decision"
       );
     }
+
+    // Update the enquiry according to the customer's decision.
+    const nextEnquiryStatus =
+      decision === "accepted" ? "converted" : "reviewing";
+
+    const enquiryResult = db.prepare(`
+      UPDATE enquiries
+      SET
+        status = ?,
+        updated_at = CURRENT_TIMESTAMP
+      WHERE id = ?
+        AND status = 'quoted'
+    `).run(nextEnquiryStatus, quotation.enquiry_id);
+
+    if (enquiryResult.changes !== 1) {
+      throw new QuotationServiceError(
+        "INVALID_STATUS_TRANSITION",
+        "The enquiry status could not be updated"
+      );
+    }
+
+    // No order is created here; Admin will create one or more orders from an accepted quotation.
   });
 
   decisionTransaction();
