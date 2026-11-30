@@ -42,18 +42,49 @@ try {
 
     const migrationSQL = fs.readFileSync(migrationPath, "utf-8");
 
-    // Apply migration and record it atomically.
-    const applyMigration = db.transaction(() => {
-      db.exec(migrationSQL);
+    // This migration rebuilds a table referenced by other tables.
+  // SQLite requires foreign keys to be disabled OUTSIDE the transaction.
+  const requiresForeignKeysOff =
+    migrationFile === "011_allow_multiple_orders_per_quotation.sql";
 
-      db.prepare(
-        "INSERT INTO schema_migrations (migration_name) VALUES (?)"
-      ).run(migrationFile);
-    });
+  if (requiresForeignKeysOff) {
+    db.pragma("foreign_keys = OFF");
+  }
 
-    applyMigration();
+  try {
+      // Apply migration and record it atomically.
+      const applyMigration = db.transaction(() => {
+        db.exec(migrationSQL);
 
-    console.log(`Migration applied successfully: ${migrationFile}`);
+        // Check foreign-key integrity before committing the migration.
+        if (requiresForeignKeysOff) {
+          const violations = db.pragma("foreign_key_check") as Array<{
+            table: string;
+            rowid: number | null;
+            parent: string;
+            fkid: number;
+          }>;
+
+          if (violations.length > 0) {
+            throw new Error(
+              `Foreign key violations detected: ${JSON.stringify(violations)}`
+            );
+          }
+        }
+
+        db.prepare(
+          "INSERT INTO schema_migrations (migration_name) VALUES (?)"
+        ).run(migrationFile);
+      });
+
+      applyMigration();
+
+      console.log(`Migration applied successfully: ${migrationFile}`);
+    } finally {
+      if (requiresForeignKeysOff) {
+        db.pragma("foreign_keys = ON");
+      }
+    }
   }
 } catch (error) {
   console.error("Migration failed:", error);
