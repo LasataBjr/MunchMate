@@ -1,6 +1,10 @@
 
 import { api } from "../../lib/api";
 
+import type {
+  AdminPaymentsResponse,
+} from "../../features/admin/payments/types/payment.types";
+
 // Payment statuses stored in our database
 export type PaymentStatus =
   | "pending"
@@ -54,6 +58,14 @@ export async function getMyPayments() {
 export async function checkPaymentStatus(paymentId: number) {
   const response = await api.post<CheckPaymentStatusResponse>(
     `/payments/${paymentId}/check-status`
+  );
+
+  return response.data;
+}
+
+export async function getAdminPayments() {
+  const response = await api.get<AdminPaymentsResponse>(
+    "/payments/admin"
   );
 
   return response.data;
