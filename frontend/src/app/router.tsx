@@ -42,6 +42,11 @@ import QuotationListPage from "../features/admin/quotations/QuotationListPage";
 import QuotationDetailsPage from "../features/admin/quotations/QuotationDetailsPage";
 import CreateQuotationPage from "../features/admin/quotations/CreateQuotationPage";
 import EditQuotationPage from "../features/admin/quotations/EditQuotationPage";
+import AdminOrdersPage from "../features/admin/orders/AdminOrdersPage";
+import AdminCreateOrderPage from "../features/admin/orders/AdminCreateOrderPage";
+import AdminOrderDetailsPage from "../features/admin/orders/AdminOrderDetailsPage";
+import AdminPaymentsPage from "../features/admin/payments/AdminPaymentsPage";
+import AdminInventoryPage from "../features/admin/machine-inventory/AdminInventoryPage";
 
 function PlaceholderPage({ title }: { title: string }) {
   return (
@@ -113,7 +118,7 @@ export const router = createBrowserRouter([
           { path: "machines/:id/edit", element: <EditMachineModelPage /> },
           { path: "machine-categories", element: <MachineCategoriesPage />},
           
-          { path: "inventory", element: <PlaceholderPage title="Machine Inventory" />},
+          { path: "inventory", element: <AdminInventoryPage/>},
 
           { path: "customers", element: <CustomersPage /> },
           { path: "customers/:id", element: <CustomerDetailsPage /> },
@@ -126,8 +131,11 @@ export const router = createBrowserRouter([
           { path: "quotations/:id/edit", element: <EditQuotationPage /> },
           { path: "quotations/:id", element: <QuotationDetailsPage /> },
 
-          { path: "orders", element: <PlaceholderPage title="Orders" /> },
-          { path: "payments", element: <PlaceholderPage title="Payments" /> },
+          { path: "orders", element: <AdminOrdersPage /> },
+          { path: "orders/create", element: <AdminCreateOrderPage /> },
+          { path: "orders/:id", element: <AdminOrderDetailsPage /> },
+
+          { path: "payments", element: <AdminPaymentsPage /> },
           { path: "deliveries", element: <PlaceholderPage title="Deliveries" /> },
           {
             path: "installations",

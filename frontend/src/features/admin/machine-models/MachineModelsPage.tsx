@@ -282,69 +282,28 @@ function MachineModelsPage() {
           </>
         )}
         
-        {selectedMachine && (
-            <div
-                className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
-                onMouseDown={(event) => {
-                if (event.target === event.currentTarget && !isUpdatingStatus) {
-                    setSelectedMachine(null);
-                }
-                }}
-            >
-                <div
-                role="alertdialog"
-                aria-modal="true"
-                aria-labelledby="machine-status-title"
-                aria-describedby="machine-status-description"
-                className="w-full max-w-md rounded-xl border border-line bg-card p-6 shadow-xl"
-                >
-                    <h2
-                        id="machine-status-title"
-                        className="text-lg font-bold text-fg"
-                    >
-                        {selectedMachine.is_active === 1
-                        ? "Deactivate machine model?"
-                        : "Activate machine model?"}
-                    </h2>
-
-                    <p
-                        id="machine-status-description"
-                        className="mt-2 text-sm leading-6 text-fg-muted"
-                    >
-                        {selectedMachine.is_active === 1
-                        ? `${selectedMachine.name} will no longer appear in the public machine catalogue. You can activate it again later.`
-                        : `${selectedMachine.name} will become visible in the public machine catalogue again.`}
-                    </p>
-
-                    {statusActionError && (
-                        <p role="alert" className="mt-3 text-sm text-danger">
-                        {statusActionError}
-                        </p>
-                    )}
-
-                    <div className="mt-6 flex justify-end gap-3">
-                        <Button
-                        type="button"
-                        variant="secondary"
-                        disabled={isUpdatingStatus}
-                        onClick={() => setSelectedMachine(null)}
-                        >
-                        Cancel
-                        </Button>
-
-                        <Button
-                        type="button"
-                        variant={selectedMachine.is_active === 1 ? "danger" : "primary"}
-                        loading={isUpdatingStatus}
-                        loadingText="Updating..."
-                        onClick={() => void confirmStatusChange()}
-                        >
-                        {selectedMachine.is_active === 1 ? "Deactivate" : "Activate"}
-                        </Button>
-                    </div>
-                </div>
-            </div>
-            )}
+        <ConfirmDialog
+            open={selectedMachine !== null}
+            tone={selectedMachine?.is_active === 1 ? 'danger' : 'primary'}
+            title={
+                selectedMachine?.is_active === 1
+                ? 'Deactivate machine model?'
+                : 'Activate machine model?'
+            }
+            description={
+                selectedMachine
+                ? selectedMachine.is_active === 1
+                    ? `${selectedMachine.name} will no longer appear in the public machine catalogue. You can activate it again later.`
+                    : `${selectedMachine.name} will become visible in the public machine catalogue again.`
+                : ''
+            }
+            confirmLabel={selectedMachine?.is_active === 1 ? 'Deactivate' : 'Activate'}
+            loadingLabel="Updating..."
+            loading={isUpdatingStatus}
+            error={statusActionError || null}
+            onConfirm={() => void confirmStatusChange()}
+            onCancel={() => setSelectedMachine(null)}
+        />
       </div>
     </div>
   )
