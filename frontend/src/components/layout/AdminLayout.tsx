@@ -24,6 +24,7 @@ import {
   Warehouse,
   Wrench,
   X,
+  Tags,
 } from 'lucide-react'
 
 import Logo from '../common/Logo'
@@ -40,6 +41,7 @@ const groups = [
     label: 'Catalogue',
     links: [
       { to: '/admin/machines', label: 'Machine models', icon: Boxes },
+      { to: '/admin/machine-categories', label: 'Machine categories', icon: Tags },
       { to: '/admin/inventory', label: 'Inventory', icon: Warehouse },
     ],
   },
