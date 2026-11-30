@@ -1,5 +1,10 @@
 import type { Request, Response } from "express";
-import { getCustomerProfile, updateCustomerProfile } from "../services/customer.service.js";
+import {
+  getCustomerProfile,
+  updateCustomerProfile,
+  getAllAdminCustomers,
+  getAdminCustomerById,
+} from "../services/customer.service.js";
 import { updateCustomerProfileSchema } from "../validators/customer.validator.js";
 
 
@@ -126,6 +131,68 @@ export function updateMyProfileController(req: Request, res: Response) {
     return res.status(500).json({
       success: false,
       message: "Unable to update customer profile",
+    });
+  }
+}
+
+
+// Admin: retrieve all customers
+export function getAdminCustomersController(
+  req: Request,
+  res: Response,
+) {
+  try {
+    const customers = getAllAdminCustomers();
+
+    return res.status(200).json({
+      success: true,
+      count: customers.length,
+      customers,
+    });
+  } catch (error) {
+    console.error("Get admin customers error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to retrieve customers",
+    });
+  }
+}
+
+// Admin: retrieve one customer and their addresses
+export function getAdminCustomerDetailsController(
+  req: Request,
+  res: Response,
+) {
+  try {
+    const id = Number(req.params.id);
+
+    if (!Number.isInteger(id) || id <= 0) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid customer ID",
+      });
+    }
+
+    const customer = getAdminCustomerById(id);
+
+    if (!customer) {
+      return res.status(404).json({
+        success: false,
+        message: "Customer not found",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      customer,
+    });
+  } catch (error) {
+    console.error("Get admin customer details error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to retrieve customer details",
     });
   }
 }

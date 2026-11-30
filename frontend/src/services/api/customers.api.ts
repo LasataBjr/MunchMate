@@ -1,8 +1,12 @@
 import { api } from "../../lib/api";
 import type {
   CustomerProfileResponse,
-  CustomerProfile,
+  CustomerProfile,  
 } from "../../features/customer/profile/types/profile.types";
+import type {
+  AdminCustomersResponse,
+  AdminCustomerDetailsResponse,
+} from "../../features/admin/customers/types/customer.types";
 
 export async function getMyProfile() {
   const response = await api.get<CustomerProfileResponse>("/customers/me");
@@ -21,6 +25,22 @@ export async function updateMyProfile(data: {
     message: string;
     customer: CustomerProfile;
   }>("/customers/me", data);
+
+  return response.data;
+}
+
+export async function getAdminCustomers() {
+  const response = await api.get<AdminCustomersResponse>(
+    "/customers/admin"
+  );
+
+  return response.data;
+}
+
+export async function getAdminCustomerById(id: number) {
+  const response = await api.get<AdminCustomerDetailsResponse>(
+    `/customers/admin/${id}`
+  );
 
   return response.data;
 }

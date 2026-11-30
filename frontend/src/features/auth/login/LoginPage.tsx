@@ -33,10 +33,6 @@ function LoginPage() {
   const notice = typeof state?.message === 'string' ? state.message : null;
 
 
-  const destination = previousLocation?.pathname?.startsWith('/customer')
-    ? `${previousLocation.pathname}${previousLocation.search ?? ''}${previousLocation.hash ?? ''}`
-    : '/customer'
-
   const handleSubmit: FormEventHandler<HTMLFormElement> = async (event) => {
     event.preventDefault()
     setError('')
