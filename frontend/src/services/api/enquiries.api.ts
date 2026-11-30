@@ -8,6 +8,13 @@ import type {
   MyEnquiryDetailsResponse,
 } from "../../features/public/enquiries/types/enquiry.types";
 
+import type {
+  AdminEnquiriesResponse,
+  AdminEnquiryDetailsResponse,
+  UpdateEnquiryStatusInput,
+  UpdateEnquiryStatusResponse,
+} from "../../features/admin/enquiries/types/enquiry.types";
+
 // Submit a new customer enquiry
 export async function createEnquiry(input: CreateEnquiryInput) {
   const response = await api.post<CreateEnquiryResponse>(
@@ -36,3 +43,28 @@ export async function getMyEnquiryById(id: number) {
   return response.data;
 }
 
+// Get all enquiries for the admin
+export async function getAdminEnquiries() {
+  const response = await api.get<AdminEnquiriesResponse>("/enquiries");
+  return response.data;
+}
+
+// Get one enquiry with customer and machine details
+export async function getAdminEnquiryById(id: number) {
+  const response = await api.get<AdminEnquiryDetailsResponse>(
+    `/enquiries/${id}`
+  );
+  return response.data;
+}
+
+// Update an enquiry's status
+export async function updateAdminEnquiryStatus(
+  id: number,
+  input: UpdateEnquiryStatusInput
+) {
+  const response = await api.patch<UpdateEnquiryStatusResponse>(
+    `/enquiries/${id}/status`,
+    input
+  );
+  return response.data;
+}

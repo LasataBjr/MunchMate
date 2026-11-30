@@ -219,29 +219,62 @@ export function getMyEnquiryById(id: number, customerId: number) {
 
 
 // Updates the status of an existing enquiry.
-export function updateEnquiryStatus(id: number, input: UpdateEnquiryStatusInput) {
-  // Check whether the enquiry exists.
-  const existingEnquiry = db.prepare(`SELECT id FROM enquiries WHERE id = ?`).get(id);
+// Allowed status transitions for enquiries.
+const allowedEnquiryTransitions: Record<string, string[]> = {
+  new: ["reviewing", "cancelled"],
+  reviewing: ["quoted", "cancelled"],
+  quoted: ["reviewing", "converted", "cancelled"],
+  converted: [],
+  cancelled: [],
+};
 
-  if (!existingEnquiry) {
-    return null;
-  }
+// Updates the status of an existing enquiry.
+export function updateEnquiryStatus(
+  id: number,
+  input: UpdateEnquiryStatusInput
+) {
+  // Keep the read and update together to avoid inconsistent status changes.
+  const updateStatus = db.transaction(() => {
+    // Get the enquiry's current status.
+    const existingEnquiry = db.prepare(`SELECT id, status FROM enquiries WHERE id = ?`)
+      .get(id) as { id: number; status: string } | undefined;
 
-  // Update the enquiry status.
-  db.prepare(`UPDATE enquiries SET status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`).run(input.status, id);
+    // Check whether the enquiry exists.
+    if (!existingEnquiry) {
+      return null;
+    }
 
-  // Return the updated enquiry.
-  return db.prepare(`
-    SELECT
-      id,
-      enquiry_number,
-      status,
-      message,
-      created_at,
-      updated_at
-    FROM enquiries
-    WHERE id = ?
-  `).get(id);
+    // Find the statuses this enquiry is allowed to move to
+    const allowedStatuses =
+      allowedEnquiryTransitions[existingEnquiry.status] ?? [];
+
+    // Reject invalid transitions
+    if (!allowedStatuses.includes(input.status)) {
+      throw new Error("INVALID_ENQUIRY_STATUS_TRANSITION");
+    }
+
+    // Update the enquiry status
+    db.prepare(`
+      UPDATE enquiries
+      SET status = ?, updated_at = CURRENT_TIMESTAMP
+      WHERE id = ?
+    `).run(input.status, id);
+
+    // Return the updated enquiry
+    return db.prepare(`
+      SELECT
+        id,
+        enquiry_number,
+        status,
+        message,
+        created_at,
+        updated_at
+      FROM enquiries
+      WHERE id = ?
+    `).get(id);
+  });
+
+  return updateStatus();
 }
 
 
@@ -264,3 +297,4 @@ export function getMyEnquiries(customerId: number) {
     LIMIT 50
   `).all(customerId);
 }
+

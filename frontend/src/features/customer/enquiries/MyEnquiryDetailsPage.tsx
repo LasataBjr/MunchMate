@@ -62,7 +62,7 @@ function NextStepCard({ status }: { status: string }) {
   )
 }
 
-function EnquiryDetailsPage() {
+function MyEnquiryDetailsPage() {
   const { id } = useParams<{ id: string }>()
   const validId = Boolean(id && /^\d+$/.test(id) && Number(id) > 0)
 
@@ -321,4 +321,4 @@ function EnquiryDetailsPage() {
   )
 }
 
-export default EnquiryDetailsPage;
+export default MyEnquiryDetailsPage;

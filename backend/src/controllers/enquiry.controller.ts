@@ -150,7 +150,18 @@ export function updateEnquiryStatusController(req: Request, res: Response) {
       message: "Enquiry status updated successfully",
       enquiry,
     });
-  } catch (error) {
+   } catch (error) {
+    // Handle an invalid status transition
+    if (
+      error instanceof Error &&
+      error.message === "INVALID_ENQUIRY_STATUS_TRANSITION"
+    ) {
+      return res.status(409).json({
+        success: false,
+        message: "This enquiry cannot be moved to the requested status.",
+      });
+    }
+
     console.error("Update enquiry status error:", error);
 
     return res.status(500).json({
