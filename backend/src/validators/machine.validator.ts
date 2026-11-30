@@ -33,3 +33,15 @@ export const updateMachineStatusSchema = z.object({
   is_active: z.boolean(),
 });
 export type UpdateMachineStatusInput = z.infer<typeof updateMachineStatusSchema>;
+
+
+export const createMachineCategorySchema = z.object({
+  name: z.string().trim().min(2).max(100),
+  description: z.string().trim().max(500).nullable().optional(),
+});
+
+export const updateMachineCategorySchema = createMachineCategorySchema;
+
+export const updateMachineCategoryStatusSchema = z.object({
+  is_active: z.boolean(),
+});

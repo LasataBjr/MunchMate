@@ -2,24 +2,109 @@
 import { db } from "../database/connection.js";
 import type { CreateMachineInput, UpdateMachineInput, } from "../validators/machine.validator.js";
 
-// 
 export interface MachineCategory {
   id: number;
   name: string;
   description: string | null;
+  is_active: number;
   created_at: string;
 }
 
 export function getMachineCategories(): MachineCategory[] {
   return db.prepare(`
-    SELECT
-      id,
-      name,
-      description,
-      created_at
+    SELECT id, name, description, is_active, created_at
+    FROM machine_categories
+    WHERE is_active = 1
+    ORDER BY name ASC
+  `).all() as MachineCategory[];
+}
+
+// Admin: retrieve all categories, including inactive ones.
+export function getAllMachineCategories(): MachineCategory[] {
+  return db.prepare(`
+    SELECT id, name, description, is_active, created_at
     FROM machine_categories
     ORDER BY name ASC
   `).all() as MachineCategory[];
+}
+
+// Admin: create a category.
+export function createMachineCategory(input: {
+  name: string;
+  description?: string | null;
+}) {
+  const result = db.prepare(`
+    INSERT INTO machine_categories (name, description)
+    VALUES (?, ?)
+  `).run(
+    input.name,
+    input.description ?? null,
+  );
+
+  return db.prepare(`
+    SELECT id, name, description, is_active, created_at
+    FROM machine_categories
+    WHERE id = ?
+  `).get(Number(result.lastInsertRowid)) as MachineCategory;
+}
+
+// Admin: update a category.
+export function updateMachineCategory(
+  id: number,
+  input: {
+    name: string;
+    description?: string | null;
+  },
+) {
+  const existing = db.prepare(`
+    SELECT id FROM machine_categories WHERE id = ?
+  `).get(id);
+
+  if (!existing) {
+    throw new Error("CATEGORY_NOT_FOUND");
+  }
+
+  db.prepare(`
+    UPDATE machine_categories
+    SET name = ?, description = ?
+    WHERE id = ?
+  `).run(
+    input.name,
+    input.description ?? null,
+    id,
+  );
+
+  return db.prepare(`
+    SELECT id, name, description, is_active, created_at
+    FROM machine_categories
+    WHERE id = ?
+  `).get(id) as MachineCategory;
+}
+
+// Admin: activate or deactivate a category.
+export function updateMachineCategoryStatus(
+  id: number,
+  isActive: boolean,
+) {
+  const existing = db.prepare(`
+    SELECT id FROM machine_categories WHERE id = ?
+  `).get(id);
+
+  if (!existing) {
+    throw new Error("CATEGORY_NOT_FOUND");
+  }
+
+  db.prepare(`
+    UPDATE machine_categories
+    SET is_active = ?
+    WHERE id = ?
+  `).run(isActive ? 1 : 0, id);
+
+  return db.prepare(`
+    SELECT id, name, description, is_active, created_at
+    FROM machine_categories
+    WHERE id = ?
+  `).get(id) as MachineCategory;
 }
 
 
@@ -64,6 +149,68 @@ export function getActiveMachines(): Machine[] {
   `).all() as Machine[];
 }
 
+export interface AdminMachine extends Machine {
+  is_active: number;
+  created_at: string;
+  updated_at: string;
+}
+
+// Returns all machine models for admin management, including inactive models.
+export function getAllMachines(): AdminMachine[] {
+  return db.prepare(`
+    SELECT
+      m.id,
+      m.category_id,
+      c.name AS category_name,
+      m.name,
+      m.model_number,
+      m.slug,
+      m.description,
+      m.specifications,
+      m.base_price_paisa / 100.0 AS price_npr,
+      m.currency,
+      mi.image_path AS primary_image,
+      m.is_active,
+      m.created_at,
+      m.updated_at
+    FROM machine_models AS m
+    INNER JOIN machine_categories AS c
+      ON m.category_id = c.id
+    LEFT JOIN machine_images AS mi
+      ON mi.machine_model_id = m.id
+      AND mi.is_primary = 1
+    ORDER BY m.created_at DESC
+  `).all() as AdminMachine[];
+}
+
+// Retrieves a specific machine model for admin editing, including inactive models.
+export function getAdminMachineById(id: number): AdminMachine | undefined {
+  return db.prepare(`
+    SELECT
+      m.id,
+      m.category_id,
+      c.name AS category_name,
+      m.name,
+      m.model_number,
+      m.slug,
+      m.description,
+      m.specifications,
+      m.base_price_paisa / 100.0 AS price_npr,
+      m.currency,
+      mi.image_path AS primary_image,
+      m.is_active,
+      m.created_at,
+      m.updated_at
+    FROM machine_models AS m
+    INNER JOIN machine_categories AS c
+      ON c.id = m.category_id
+    LEFT JOIN machine_images AS mi
+      ON mi.machine_model_id = m.id
+      AND mi.is_primary = 1
+    WHERE m.id = ?
+  `).get(id) as AdminMachine | undefined;
+}
+
 // Provides details of a specific machine by its ID, including its associated category information.
 export function getMachineById(id: number): Machine | undefined {
   return db.prepare(`
@@ -94,7 +241,8 @@ export function getMachineById(id: number): Machine | undefined {
 export function createMachine(input: CreateMachineInput) {
   // Check that the selected category exists
   const category = db.prepare(`
-    SELECT id FROM machine_categories WHERE id = ?
+    SELECT id FROM machine_categories
+    WHERE id = ? AND is_active = 1
   `).get(input.category_id);
 
   if (!category) {
@@ -161,11 +309,17 @@ export function updateMachine(id: number, input: UpdateMachineInput) {
   }
 
   // Check that the selected category exists.
-  const category = db.prepare(`
-    SELECT id
-    FROM machine_categories
-    WHERE id = ?
-  `).get(input.category_id);
+    const category = db.prepare(`
+    SELECT id FROM machine_categories WHERE id = ?
+      AND (
+        is_active = 1
+        OR id = (
+          SELECT category_id
+          FROM machine_models
+          WHERE id = ?
+        )
+      )
+  `).get(input.category_id, id);
 
   if (!category) {
     throw new Error("CATEGORY_NOT_FOUND");

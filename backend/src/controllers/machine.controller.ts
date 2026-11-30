@@ -1,7 +1,28 @@
 
 import type { Request, Response } from "express";
-import { getMachineCategories, getActiveMachines, getMachineById, createMachine, updateMachine, updateMachineStatus, } from "../services/machine.service.js";
-import { createMachineSchema, updateMachineSchema, updateMachineStatusSchema, } from "../validators/machine.validator.js";
+import {
+  getMachineCategories,
+  getAllMachineCategories,
+  createMachineCategory,
+  updateMachineCategory,
+  updateMachineCategoryStatus,
+  getActiveMachines,
+  getAllMachines,
+  getMachineById,
+  getAdminMachineById,
+  createMachine,
+  updateMachine,
+  updateMachineStatus,
+} from "../services/machine.service.js";
+
+import {
+  createMachineSchema,
+  updateMachineSchema,
+  updateMachineStatusSchema,
+  createMachineCategorySchema,
+  updateMachineCategorySchema,
+  updateMachineCategoryStatusSchema,
+} from "../validators/machine.validator.js";
 
 // Provides a list of all machine categories, including their details.
 export function getCategories(req: Request, res: Response) {
@@ -23,6 +44,179 @@ export function getCategories(req: Request, res: Response) {
   }
 }
 
+// Admin: get all categories.
+export function getAllMachineCategoriesController(req: Request, res: Response,) {
+  try {
+    const categories = getAllMachineCategories();
+
+    return res.status(200).json({
+      success: true,
+      count: categories.length,
+      categories,
+    });
+  } catch (error) {
+    console.error("Get admin categories error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to retrieve categories",
+    });
+  }
+}
+
+// Admin: create a category.
+export function createMachineCategoryController(req: Request, res: Response,) {
+  try {
+    const validation = createMachineCategorySchema.safeParse(req.body);
+
+    if (!validation.success) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid category data",
+        errors: validation.error.flatten().fieldErrors,
+      });
+    }
+
+    const category = createMachineCategory(validation.data);
+
+    return res.status(201).json({
+      success: true,
+      message: "Category created successfully",
+      category,
+    });
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      error.message.includes("UNIQUE constraint failed")
+    ) {
+      return res.status(409).json({
+        success: false,
+        message: "A category with this name already exists",
+      });
+    }
+
+    console.error("Create category error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to create category",
+    });
+  }
+}
+
+// Admin: update a category
+export function updateMachineCategoryController(
+  req: Request,
+  res: Response,
+) {
+  try {
+    const id = Number(req.params.id);
+
+    if (!Number.isInteger(id) || id <= 0) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid category ID",
+      });
+    }
+
+    const validation = updateMachineCategorySchema.safeParse(req.body);
+
+    if (!validation.success) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid category data",
+        errors: validation.error.flatten().fieldErrors,
+      });
+    }
+
+    const category = updateMachineCategory(id, validation.data);
+
+    return res.status(200).json({
+      success: true,
+      message: "Category updated successfully",
+      category,
+    });
+  } catch (error) {
+    if (error instanceof Error && error.message === "CATEGORY_NOT_FOUND") {
+      return res.status(404).json({
+        success: false,
+        message: "Category not found",
+      });
+    }
+
+    if (
+      error instanceof Error &&
+      error.message.includes("UNIQUE constraint failed")
+    ) {
+      return res.status(409).json({
+        success: false,
+        message: "A category with this name already exists",
+      });
+    }
+
+    console.error("Update category error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to update category",
+    });
+  }
+}
+
+// Admin: activate or deactivate a category
+export function updateMachineCategoryStatusController(
+  req: Request,
+  res: Response,
+) {
+  try {
+    const id = Number(req.params.id);
+
+    if (!Number.isInteger(id) || id <= 0) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid category ID",
+      });
+    }
+
+    const validation = updateMachineCategoryStatusSchema.safeParse(req.body);
+
+    if (!validation.success) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid category status",
+        errors: validation.error.flatten().fieldErrors,
+      });
+    }
+
+    const category = updateMachineCategoryStatus(
+      id,
+      validation.data.is_active,
+    );
+
+    return res.status(200).json({
+      success: true,
+      message: validation.data.is_active
+        ? "Category activated successfully"
+        : "Category deactivated successfully",
+      category,
+    });
+  } catch (error) {
+    if (error instanceof Error && error.message === "CATEGORY_NOT_FOUND") {
+      return res.status(404).json({
+        success: false,
+        message: "Category not found",
+      });
+    }
+
+    console.error("Update category status error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to update category status",
+    });
+  }
+}
+
 // Provides a list of all active machines, including their details and associated category information.
 export function getMachines(req: Request, res: Response) {
   try {
@@ -39,6 +233,26 @@ export function getMachines(req: Request, res: Response) {
     return res.status(500).json({
       success: false,
       message: "Failed to retrieve machines",
+    });
+  }
+}
+
+// Provides all machine models for admin management, including inactive models.
+export function getAllMachinesController(req: Request, res: Response) {
+  try {
+    const machines = getAllMachines();
+
+    return res.status(200).json({
+      success: true,
+      count: machines.length,
+      machines,
+    });
+  } catch (error) {
+    console.error("Get all machines error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to retrieve machine models",
     });
   }
 }
@@ -78,6 +292,40 @@ export function getMachineDetails(req: Request, res: Response) {
   }
 }
 
+// Retrieves a machine model for admin editing, including inactive models.
+export function getAdminMachineDetailsController(req: Request, res: Response) {
+  try {
+    const id = Number(req.params.id);
+
+    if (!Number.isInteger(id) || id <= 0) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid machine ID",
+      });
+    }
+
+    const machine = getAdminMachineById(id);
+
+    if (!machine) {
+      return res.status(404).json({
+        success: false,
+        message: "Machine not found",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      machine,
+    });
+  } catch (error) {
+    console.error("Get admin machine details error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to retrieve machine details",
+    });
+  }
+}
 
 export function createMachineController(req: Request, res: Response) {
   try {
