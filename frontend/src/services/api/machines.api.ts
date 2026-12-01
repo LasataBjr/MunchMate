@@ -7,6 +7,7 @@ import type {
   AdminMachine,
   AdminMachinesResponse,
   MachineCategory,
+  MachineImage,
 } from "../../features/public/machine-catalog/types/machine.types";
 
 export interface MachineDetailsResponse {
@@ -86,6 +87,53 @@ export async function updateMachineStatus(id: number, is_active: boolean) {
     `/machines/${id}/status`,
     { is_active },
   );
+  return response.data;
+}
+
+export interface MachineImagesResponse {
+  success: boolean;
+  message: string;
+  images: MachineImage[];
+}
+
+export async function uploadMachineImages(
+  machineId: number,
+  files: File[],
+) {
+  const formData = new FormData();
+
+  files.forEach((file) => {
+    formData.append("images", file);
+  });
+
+  const response = await api.post<MachineImagesResponse>(
+    `/machines/${machineId}/images`,
+    formData,
+  );
+
+  return response.data;
+}
+
+export async function setPrimaryMachineImage(
+  machineId: number,
+  imageId: number,
+) {
+  const response = await api.patch<MachineImagesResponse>(
+    `/machines/${machineId}/images/${imageId}/primary`,
+  );
+
+  return response.data;
+}
+
+export async function deleteMachineImage(
+  machineId: number,
+  imageId: number,
+) {
+  const response = await api.delete<{
+    success: boolean;
+    message: string;
+  }>(`/machines/${machineId}/images/${imageId}`);
+
   return response.data;
 }
 
