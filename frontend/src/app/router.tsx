@@ -48,6 +48,16 @@ import AdminCreateOrderPage from "../features/admin/orders/AdminCreateOrderPage"
 import AdminOrderDetailsPage from "../features/admin/orders/AdminOrderDetailsPage";
 import AdminPaymentsPage from "../features/admin/payments/AdminPaymentsPage";
 import AdminInventoryPage from "../features/admin/machine-inventory/AdminInventoryPage";
+import AdminDeliveriesPage from "../features/admin/deliveries/AdminDeliveriesPage";
+import AdminCreateDeliveryPage from "../features/admin/deliveries/AdminCreateDeliveryPage";
+import AdminDeliveryDetailsPage from "../features/admin/deliveries/AdminDeliveryDetailsPage";
+import InstallationsPage from "../features/admin/installations/InstallationsPage";
+import CreateInstallationPage from "../features/admin/installations/CreateInstallationPage";
+import InstallationDetailsPage from "../features/admin/installations/InstallationDetailsPage";
+import StaffPage from "../features/admin/staff/StaffPage";
+import CreateStaffPage from "../features/admin/staff/CreateStaffPage";
+import EditStaffPage from "../features/admin/staff/EditStaffPage";
+import StaffDetailsPage from "../features/admin/staff/StaffDetailsPage";
 
 function PlaceholderPage({ title }: { title: string }) {
   return (
@@ -137,12 +147,20 @@ export const router = createBrowserRouter([
           { path: "orders/:id", element: <AdminOrderDetailsPage /> },
 
           { path: "payments", element: <AdminPaymentsPage /> },
-          { path: "deliveries", element: <PlaceholderPage title="Deliveries" /> },
-          {
-            path: "installations",
-            element: <PlaceholderPage title="Installations" />,
-          },
-          { path: "staff", element: <PlaceholderPage title="Staff" /> },
+
+          { path: "deliveries", element: <AdminDeliveriesPage /> },
+          { path: "deliveries/create", element: <AdminCreateDeliveryPage /> },
+          { path: "deliveries/:id", element: <AdminDeliveryDetailsPage /> },
+          
+          { path: "installations", element: <InstallationsPage /> },
+          { path: "installations/create", element: <CreateInstallationPage /> },
+          { path: "installations/:id", element: <InstallationDetailsPage /> },
+          
+          { path: "staff", element: <StaffPage /> },
+          { path: "staff/new", element: <CreateStaffPage /> },
+          { path: "staff/:id/edit", element: <EditStaffPage /> },
+          { path: "staff/:id", element: <StaffDetailsPage /> },
+
           { path: "settings", element: <PlaceholderPage title="Settings" /> },
         ],
       },

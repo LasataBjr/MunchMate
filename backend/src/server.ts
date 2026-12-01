@@ -5,8 +5,12 @@ import helmet from "helmet";
 import { env } from "./config/env.js";
 import { db } from "./database/connection.js";
 import cookieParser from "cookie-parser";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 import authRoutes from "./routes/auth.routes.js";
+import staffRoutes from "./routes/staff.routes.js";
+import dashboardRoutes from "./routes/dashboard.routes.js";
 import customerRoutes from "./routes/customer.routes.js";
 import machineRoutes from "./routes/machine.routes.js";
 import enquiryRoutes from "./routes/enquiry.routes.js";
@@ -19,16 +23,40 @@ import installationRoutes from "./routes/installation.routes.js";
 
 // Create Express application
 const app = express();
+
+const currentDirectory = path.dirname(fileURLToPath(import.meta.url));
+const uploadsDirectory = path.resolve(currentDirectory, "../public/uploads");
+
 const result = db.prepare("SELECT 1 AS connection_test").get();
 console.log("Database connection test result:", result);
 
 // Middleware
-app.use(helmet());// adds security-related HTTP headers to the responses 
+app.use(
+  helmet({
+    crossOriginResourcePolicy: {
+      policy: "cross-origin",
+    },
+  }),
+);// adds security-related HTTP headers to the responses
+
+//Server uploaded files from the "uploads" directory
+app.use(
+  "/uploads",
+  express.static(uploadsDirectory, {
+    dotfiles: "deny",
+    index: false,
+    fallthrough: false,
+    maxAge: "1d",
+  }),
+);
+
 app.use(cors({ origin: "http://localhost:5173" , credentials: true, })); 
 app.use(express.json()); // Parse JSON bodies from incoming requests
 app.use(cookieParser()); // Parse cookies from incoming requests
 
 app.use("/api/auth", authRoutes);
+app.use("/api/staff", staffRoutes);
+app.use("/api/dashboard", dashboardRoutes);
 app.use("/api/customers", customerRoutes);
 app.use("/api/machines", machineRoutes);
 app.use("/api/enquiries", enquiryRoutes);
