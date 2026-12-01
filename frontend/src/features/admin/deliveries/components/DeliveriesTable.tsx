@@ -1,112 +1,96 @@
+import { Link } from 'react-router-dom'
 
-import { Link } from "react-router-dom";
-import { Eye } from "lucide-react";
+import RecordTable, { type RecordColumn } from '../../../../components/ui/RecordTable'
+import { formatDate, formatDateTime } from '../../../../utils/formatDate'
 
-import type { AdminDelivery } from "../types/delivery.types";
-import DeliveryStatusBadge from "../../../../components/ui/StatusBadge";
+import type { AdminDelivery } from '../types/delivery.types'
+import DeliveryStatusBadge from './DeliveryStatusBadge'
 
 interface Props {
-  deliveries: AdminDelivery[];
-  loading: boolean;
+  deliveries: AdminDelivery[]
 }
 
-function formatDate(value: string | null) {
-  if (!value) return "Not scheduled";
+function MachineProgress({ delivered, total }: { delivered: number; total: number }) {
+  if (total === 0) return <span className="text-fg-muted">No machines yet</span>
 
-  const date = new Date(
-    value.includes("Z") || value.includes("+")
-      ? value
-      : `${value.replace(" ", "T")}Z`
-  );
+  const percent = Math.round((delivered / total) * 100)
 
-  return Number.isNaN(date.getTime())
-    ? "Invalid date"
-    : date.toLocaleString();
-}
-
-export default function DeliveriesTable({ deliveries, loading }: Props) {
   return (
-    <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-900">
-      <table className="w-full text-left text-sm">
-        <thead className="bg-gray-50 text-gray-600 dark:bg-gray-800 dark:text-gray-300">
-          <tr>
-            <th className="px-4 py-3">Delivery</th>
-            <th className="px-4 py-3">Order</th>
-            <th className="px-4 py-3">Destination</th>
-            <th className="px-4 py-3">Machines</th>
-            <th className="px-4 py-3">Scheduled</th>
-            <th className="px-4 py-3">Status</th>
-            <th className="px-4 py-3 text-right">Action</th>
-          </tr>
-        </thead>
+    <span className="inline-flex flex-col gap-1.5">
+      <span className="tabular-nums text-fg">
+        {delivered} of {total} delivered
+      </span>
+      <span aria-hidden="true" className="block h-1.5 w-24 overflow-hidden rounded-full bg-surface-alt">
+        <span className="block h-full rounded-full bg-brand-red" style={{ width: `${percent}%` }} />
+      </span>
+    </span>
+  )
+}
 
-        <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
-          {loading ? (
-            <tr>
-              <td colSpan={7} className="px-4 py-10 text-center text-gray-500">
-                Loading deliveries...
-              </td>
-            </tr>
-          ) : deliveries.length === 0 ? (
-            <tr>
-              <td colSpan={7} className="px-4 py-10 text-center text-gray-500">
-                No deliveries found.
-              </td>
-            </tr>
-          ) : (
-            deliveries.map((delivery) => (
-              <tr key={delivery.id}>
-                <td className="px-4 py-4">
-                  <p className="font-semibold text-gray-900 dark:text-white">
-                    {delivery.delivery_number}
-                  </p>
-                  <p className="text-xs text-gray-500">
-                    Created {formatDate(delivery.created_at)}
-                  </p>
-                </td>
+const columns: RecordColumn<AdminDelivery>[] = [
+  {
+    key: 'delivery',
+    header: 'Delivery',
+    render: (delivery) => (
+      <>
+        <Link
+          to={`/admin/deliveries/${delivery.id}`}
+          className="block font-mono text-accent hover:underline"
+        >
+          {delivery.delivery_number}
+        </Link>
+        <span className="block text-xs font-normal text-fg-muted">
+          Created {formatDate(delivery.created_at)}
+        </span>
+      </>
+    ),
+  },
+  {
+    key: 'order',
+    header: 'Order',
+    render: (delivery) => <span className="font-mono text-xs">{delivery.order_number}</span>,
+  },
+  {
+    key: 'destination',
+    header: 'Destination',
+    render: (delivery) => (
+      <>
+        <span className="block font-medium text-fg">{delivery.city}</span>
+        <span className="block text-xs text-fg-muted">
+          {delivery.district || delivery.province || delivery.country}
+        </span>
+      </>
+    ),
+  },
+  {
+    key: 'machines',
+    header: 'Machines',
+    render: (delivery) => (
+      <MachineProgress delivered={delivery.delivered_items} total={delivery.total_items} />
+    ),
+  },
+  {
+    key: 'scheduled',
+    header: 'Scheduled',
+    render: (delivery) =>
+      delivery.scheduled_at ? formatDateTime(delivery.scheduled_at) : 'Not scheduled',
+  },
+  {
+    key: 'status',
+    header: 'Status',
+    render: (delivery) => <DeliveryStatusBadge status={delivery.status} />,
+  },
+]
 
-                <td className="px-4 py-4 font-medium text-gray-800 dark:text-gray-200">
-                  {delivery.order_number}
-                </td>
-
-                <td className="px-4 py-4">
-                  <p className="font-medium text-gray-800 dark:text-gray-200">
-                    {delivery.city}
-                  </p>
-                  <p className="text-xs text-gray-500">
-                    {delivery.district || delivery.province || delivery.country}
-                  </p>
-                </td>
-
-                <td className="px-4 py-4">
-                  <span className="font-medium">
-                    {delivery.delivered_items}/{delivery.total_items}
-                  </span>
-                  <p className="text-xs text-gray-500">Delivered</p>
-                </td>
-
-                <td className="px-4 py-4 whitespace-nowrap text-gray-600 dark:text-gray-300">
-                  {formatDate(delivery.scheduled_at)}
-                </td>
-
-                <td className="px-4 py-4">
-                  <DeliveryStatusBadge>{delivery.status}</DeliveryStatusBadge>
-                </td>
-
-                <td className="px-4 py-4 text-right">
-                  <Link
-                    to={`/admin/deliveries/${delivery.id}`}
-                    className="inline-flex items-center gap-1 rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800"
-                  >
-                    <Eye size={16} />
-                    View
-                  </Link>
-                </td>
-              </tr>
-            ))
-          )}
-        </tbody>
-      </table>
+export default function DeliveriesTable({ deliveries }: Props) {
+  return (
+    <div className="rounded-xl border border-line bg-card p-4 shadow-sm sm:p-5">
+      <RecordTable
+        caption="Deliveries"
+        columns={columns}
+        rows={deliveries}
+        getKey={(delivery) => delivery.id}
+      />
     </div>
-  );
+  )
 }

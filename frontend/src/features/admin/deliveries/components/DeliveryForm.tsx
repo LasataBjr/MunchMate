@@ -1,79 +1,86 @@
+import { useEffect, useState, type FormEvent } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { AlertTriangle, PackageOpen } from 'lucide-react'
 
-import { useEffect, useState, type FormEvent } from "react";
-import { useNavigate } from "react-router-dom";
+import Button from '../../../../components/ui/Button'
+import ErrorMessage from '../../../../components/ui/ErrorMessage'
+import Input from '../../../../components/ui/Input'
+import Select from '../../../../components/ui/Select'
+import Skeleton from '../../../../components/ui/Skeleton'
+import StatusBadge from '../../../../components/ui/StatusBadge'
+import Textarea from '../../../../components/ui/Textarea'
+import { useDelayedVisible } from '../../../../hooks/useDelayedVisible'
+import { createDelivery } from '../../../../services/api/deliveries.api'
+import { getAdminOrders } from '../../../../services/api/orders.api'
+import { getApiErrorMessage } from '../../../../utils/getApiErrorMessage'
+import { getRecordStatus } from '../../../../utils/recordStatus'
 
-import Button from "../../../../components/ui/Button";
-import Input from "../../../../components/ui/Input";
-import Select from "../../../../components/ui/Select";
-
-import { createDelivery } from "../../../../services/api/deliveries.api";
-import { getAdminOrders } from "../../../../services/api/orders.api";
-
-import type { AdminOrder } from "../../orders/types/order.types";
-import type { CreateDeliveryPayload } from "../types/delivery.types";
+import type { AdminOrder } from '../../orders/types/order.types'
+import type { CreateDeliveryPayload } from '../types/delivery.types'
 
 interface Props {
-  onCreated: (deliveryId: number) => void;
+  onCreated?: (deliveryId: number) => void
+}
+
+function Status({ status }: { status: string }) {
+  const { label, tone } = getRecordStatus(status)
+  return <StatusBadge tone={tone}>{label}</StatusBadge>
 }
 
 export default function DeliveryForm({ onCreated }: Props) {
-  const navigate = useNavigate();
+  const navigate = useNavigate()
 
-  const [orders, setOrders] = useState<AdminOrder[]>([]);
-  const [loadingOrders, setLoadingOrders] = useState(true);
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState("");
+  const [orders, setOrders] = useState<AdminOrder[] | null>(null)
+  const [loadError, setLoadError] = useState('')
+  const [reloadKey, setReloadKey] = useState(0)
+  const [submitting, setSubmitting] = useState(false)
+  const [error, setError] = useState('')
 
-  const [orderId, setOrderId] = useState("");
-  const [addressLine, setAddressLine] = useState("");
-  const [city, setCity] = useState("");
-  const [district, setDistrict] = useState("");
-  const [province, setProvince] = useState("");
-  const [country, setCountry] = useState("Nepal");
-  const [trackingReference, setTrackingReference] = useState("");
-  const [scheduledAt, setScheduledAt] = useState("");
-  const [notes, setNotes] = useState("");
-  
+  const [orderId, setOrderId] = useState('')
+  const [addressLine, setAddressLine] = useState('')
+  const [city, setCity] = useState('')
+  const [district, setDistrict] = useState('')
+  const [province, setProvince] = useState('')
+  const [country, setCountry] = useState('Nepal')
+  const [trackingReference, setTrackingReference] = useState('')
+  const [scheduledAt, setScheduledAt] = useState('')
+  const [notes, setNotes] = useState('')
+
+  const loadingOrders = orders === null && !loadError
+  const showSkeleton = useDelayedVisible(loadingOrders)
+
   useEffect(() => {
+    let cancelled = false
+
     async function loadOrders() {
-        try {
-        const response = await getAdminOrders();
-        setOrders(response.orders);
-        } catch {
-        setError("Unable to load orders.");
-        } finally {
-        setLoadingOrders(false);
-        }
+      try {
+        setLoadError('')
+
+        const response = await getAdminOrders()
+        if (!cancelled) setOrders(response.orders)
+      } catch {
+        if (!cancelled) setLoadError('Unable to load orders.')
+      }
     }
 
-    void loadOrders();
-  }, []);
+    void loadOrders()
+    return () => {
+      cancelled = true
+    }
+  }, [reloadKey])
 
-  useState(() => {
-    void getAdminOrders()
-      .then((response) => {
-        setOrders(response.orders);
-      })
-      .catch(() => {
-        setError("Unable to load orders.");
-      })
-      .finally(() => {
-        setLoadingOrders(false);
-      });
-  });
+  const eligibleOrders = (orders ?? []).filter(
+    (order) => order.payment_status === 'paid' && ['confirmed', 'processing'].includes(order.status)
+  )
 
-  const eligibleOrders = orders.filter(
-    (order) =>
-      order.payment_status === "paid" &&
-      ["confirmed", "processing"].includes(order.status)
-  );
+  const selectedOrder = eligibleOrders.find((order) => String(order.id) === orderId)
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+    event.preventDefault()
 
     if (!orderId) {
-      setError("Please select an order.");
-      return;
+      setError('Please select an order.')
+      return
     }
 
     const payload: CreateDeliveryPayload = {
@@ -90,161 +97,242 @@ export default function DeliveryForm({ onCreated }: Props) {
         scheduled_at: new Date(scheduledAt).toISOString(),
       }),
       ...(notes.trim() && { notes: notes.trim() }),
-    };
+    }
 
     try {
-      setSubmitting(true);
-      setError("");
+      setSubmitting(true)
+      setError('')
 
-      const response = await createDelivery(payload);
-      onCreated(response.deliveryId);
-      navigate(`/admin/deliveries/${response.deliveryId}`);
+      const response = await createDelivery(payload)
+      onCreated?.(response.deliveryId)
+      navigate(`/admin/deliveries/${response.deliveryId}`)
     } catch (err) {
-      const message =
-        err instanceof Error ? err.message : "Unable to create delivery.";
-      setError(message);
+      setError(getApiErrorMessage(err, 'Unable to create delivery.'))
     } finally {
-      setSubmitting(false);
+      setSubmitting(false)
     }
   }
 
   if (loadingOrders) {
-    return <p className="text-sm text-gray-500">Loading eligible orders...</p>;
+    return (
+      <div role="status" aria-label="Loading eligible orders" className="min-h-[32rem]">
+        {showSkeleton && (
+          <div className="grid gap-6 lg:grid-cols-3">
+            <div className="space-y-6 lg:col-span-2">
+              <Skeleton className="h-40 rounded-xl" />
+              <Skeleton className="h-72 rounded-xl" />
+            </div>
+            <Skeleton className="h-72 rounded-xl" />
+          </div>
+        )}
+      </div>
+    )
+  }
+
+  if (loadError) {
+    return (
+      <ErrorMessage
+        title="Unable to load the form"
+        message={loadError}
+        onRetry={() => setReloadKey((key) => key + 1)}
+      />
+    )
   }
 
   return (
-    <form
-      onSubmit={handleSubmit}
-      className="space-y-6 rounded-xl border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-900"
-    >
-      <section className="space-y-4">
-        <div>
-          <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
-            Order
-          </h2>
-          <p className="text-sm text-gray-500">
-            Only paid orders with confirmed or processing status can be delivered.
-          </p>
+    <form onSubmit={handleSubmit}>
+      <div className="grid items-start gap-6 lg:grid-cols-3">
+        {/* Main column */}
+        <div className="space-y-6 lg:col-span-2">
+          <section className="rounded-xl border border-line bg-card p-5 shadow-sm sm:p-6">
+            <h2 className="text-base font-semibold text-fg">Order</h2>
+            <p className="mt-1 text-sm text-fg-muted">
+              Only paid orders with confirmed or processing status can be delivered.
+            </p>
+
+            <div className="mt-5">
+              <Select
+                label="Select order"
+                required
+                value={orderId}
+                onChange={(event) => setOrderId(event.target.value)}
+                placeholder="Choose an eligible order"
+                options={eligibleOrders.map((order) => ({
+                  value: String(order.id),
+                  label: `${order.order_number} — ${order.company_name || order.customer_name}`,
+                }))}
+              />
+            </div>
+
+            {eligibleOrders.length === 0 && (
+              <div
+                role="status"
+                className="mt-4 flex items-start gap-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200"
+              >
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                <p>There are currently no paid orders eligible for delivery.</p>
+              </div>
+            )}
+          </section>
+
+          <section className="rounded-xl border border-line bg-card p-5 shadow-sm sm:p-6">
+            <h2 className="text-base font-semibold text-fg">Delivery address</h2>
+            <p className="mt-1 text-sm text-fg-muted">Where the machines should be delivered.</p>
+
+            <div className="mt-5 space-y-5">
+              <Input
+                label="Address"
+                required
+                value={addressLine}
+                onChange={(event) => setAddressLine(event.target.value)}
+                placeholder="Street, building, area..."
+              />
+
+              <div className="grid gap-5 sm:grid-cols-2">
+                <Input
+                  label="City"
+                  required
+                  value={city}
+                  onChange={(event) => setCity(event.target.value)}
+                />
+
+                <Input
+                  label="District"
+                  value={district}
+                  onChange={(event) => setDistrict(event.target.value)}
+                />
+
+                <Input
+                  label="Province"
+                  value={province}
+                  onChange={(event) => setProvince(event.target.value)}
+                />
+
+                <Input
+                  label="Country"
+                  required
+                  value={country}
+                  onChange={(event) => setCountry(event.target.value)}
+                />
+              </div>
+            </div>
+          </section>
+
+          <section className="rounded-xl border border-line bg-card p-5 shadow-sm sm:p-6">
+            <h2 className="text-base font-semibold text-fg">Shipment information</h2>
+            <p className="mt-1 text-sm text-fg-muted">
+              Optional. You can add or change these before dispatching.
+            </p>
+
+            <div className="mt-5 space-y-5">
+              <div className="grid gap-5 sm:grid-cols-2">
+                <Input
+                  label="Tracking reference"
+                  value={trackingReference}
+                  onChange={(event) => setTrackingReference(event.target.value)}
+                  placeholder="Optional tracking number"
+                />
+
+                <Input
+                  label="Scheduled date and time"
+                  type="datetime-local"
+                  value={scheduledAt}
+                  onChange={(event) => setScheduledAt(event.target.value)}
+                />
+              </div>
+
+              <Textarea
+                label="Notes"
+                rows={4}
+                maxLength={1000}
+                showCount
+                value={notes}
+                onChange={(event) => setNotes(event.target.value)}
+                placeholder="Optional delivery instructions..."
+              />
+            </div>
+          </section>
         </div>
 
-        <Select
-          label="Select order"
-          required
-          value={orderId}
-          onChange={(event) => setOrderId(event.target.value)}
-          placeholder="Choose an eligible order"
-          options={eligibleOrders.map((order) => ({
-            value: String(order.id),
-            label: `${order.order_number} — ${order.company_name || order.customer_name}`,
-          }))}
-        />
+        {/* Side column */}
+        <aside className="lg:sticky lg:top-24">
+          <section
+            aria-labelledby="order-summary-heading"
+            className="rounded-xl border border-line border-t-4 border-t-brand-red bg-card p-5 shadow-sm"
+          >
+            <h2 id="order-summary-heading" className="text-sm font-semibold text-fg">
+              Selected order
+            </h2>
 
-        {eligibleOrders.length === 0 && (
-          <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-950 dark:text-amber-200">
-            There are currently no paid orders eligible for delivery.
-          </p>
-        )}
-      </section>
+            {selectedOrder ? (
+              <dl className="mt-4 space-y-4 text-sm">
+                <div>
+                  <dt className="text-xs text-fg-muted">Order</dt>
+                  <dd className="mt-0.5 font-mono font-semibold text-fg">{selectedOrder.order_number}</dd>
+                </div>
 
-      <section className="space-y-4">
-        <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
-          Delivery address
-        </h2>
+                <div>
+                  <dt className="text-xs text-fg-muted">Customer</dt>
+                  <dd className="mt-0.5 font-medium text-fg">
+                    {selectedOrder.company_name || selectedOrder.customer_name}
+                  </dd>
+                </div>
 
-        <Input
-          label="Address"
-          required
-          value={addressLine}
-          onChange={(event) => setAddressLine(event.target.value)}
-          placeholder="Street, building, area..."
-        />
+                <div className="flex flex-wrap gap-2">
+                  <Status status={selectedOrder.status} />
+                  <Status status={selectedOrder.payment_status} />
+                </div>
+              </dl>
+            ) : (
+              <div className="mt-4 rounded-lg bg-surface-alt p-4 text-center">
+                <PackageOpen className="mx-auto h-8 w-8 text-fg-muted" aria-hidden="true" />
+                <p className="mt-2 text-sm text-fg-muted">Choose an order to see its details here.</p>
+              </div>
+            )}
 
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Input
-            label="City"
-            required
-            value={city}
-            onChange={(event) => setCity(event.target.value)}
-          />
+            <div className="mt-5 border-t border-line pt-4">
+              <p className="text-xs font-semibold text-fg">After creating the delivery</p>
+              <ol className="mt-2 list-inside list-decimal space-y-1 text-xs leading-5 text-fg-muted">
+                <li>Assign the reserved machines</li>
+                <li>Confirm the schedule and tracking</li>
+                <li>Dispatch, then mark each machine delivered</li>
+              </ol>
+            </div>
 
-          <Input
-            label="District"
-            value={district}
-            onChange={(event) => setDistrict(event.target.value)}
-          />
+            {error && (
+              <p
+                role="alert"
+                className="mt-5 rounded-lg border border-danger-line bg-danger-bg px-3 py-2 text-sm text-danger"
+              >
+                {error}
+              </p>
+            )}
 
-          <Input
-            label="Province"
-            value={province}
-            onChange={(event) => setProvince(event.target.value)}
-          />
+            <div className="mt-5 flex flex-col gap-2">
+              <Button
+                type="submit"
+                size="lg"
+                fullWidth
+                loading={submitting}
+                loadingText="Creating..."
+                disabled={eligibleOrders.length === 0}
+              >
+                Create delivery
+              </Button>
 
-          <Input
-            label="Country"
-            required
-            value={country}
-            onChange={(event) => setCountry(event.target.value)}
-          />
-        </div>
-      </section>
-
-      <section className="space-y-4">
-        <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
-          Shipment information
-        </h2>
-
-        <Input
-          label="Tracking reference"
-          value={trackingReference}
-          onChange={(event) => setTrackingReference(event.target.value)}
-          placeholder="Optional tracking number"
-        />
-
-        <Input
-          label="Scheduled date and time"
-          type="datetime-local"
-          value={scheduledAt}
-          onChange={(event) => setScheduledAt(event.target.value)}
-        />
-
-        <div>
-          <label className="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-300">
-            Notes
-          </label>
-          <textarea
-            rows={4}
-            maxLength={1000}
-            value={notes}
-            onChange={(event) => setNotes(event.target.value)}
-            placeholder="Optional delivery instructions..."
-            className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 outline-none focus:border-[#C31C2A] dark:border-gray-700 dark:bg-gray-950 dark:text-white"
-          />
-        </div>
-      </section>
-
-      {error && (
-        <div className="rounded-lg bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">
-          {error}
-        </div>
-      )}
-
-      <div className="flex flex-wrap justify-end gap-3">
-        <Button
-          type="button"
-          variant="secondary"
-          onClick={() => navigate("/admin/deliveries")}
-        >
-          Cancel
-        </Button>
-
-        <Button
-          type="submit"
-          loading={submitting}
-          disabled={eligibleOrders.length === 0}
-        >
-          Create delivery
-        </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                fullWidth
+                disabled={submitting}
+                onClick={() => navigate('/admin/deliveries')}
+              >
+                Cancel
+              </Button>
+            </div>
+          </section>
+        </aside>
       </div>
     </form>
-  );
+  )
 }

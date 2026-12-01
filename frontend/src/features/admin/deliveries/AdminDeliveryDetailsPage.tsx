@@ -1,109 +1,154 @@
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { Link, useParams } from 'react-router-dom'
+import { isAxiosError } from 'axios'
+import {
+  ArrowLeft,
+  CalendarClock,
+  CheckCircle2,
+  Hash,
+  Info,
+  MapPin,
+  Save,
+  StickyNote,
+  Truck,
+  XCircle,
+} from 'lucide-react'
 
-import { useCallback, useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
-import { ArrowLeft, Truck } from "lucide-react";
-
-import Button from "../../../components/ui/Button";
-import Input from "../../../components/ui/Input";
-
+import Button, { buttonStyles } from '../../../components/ui/Button'
+import ConfirmDialog from '../../../components/ui/ConfirmDialog'
+import EmptyState from '../../../components/ui/EmptyState'
+import ErrorMessage from '../../../components/ui/ErrorMessage'
+import Input from '../../../components/ui/Input'
+import ProgressSteps from '../../../components/ui/ProgressSteps'
+import Skeleton from '../../../components/ui/Skeleton'
+import Textarea from '../../../components/ui/Textarea'
+import { useDelayedVisible } from '../../../hooks/useDelayedVisible'
 import {
   getAdminDeliveryById,
   dispatchDelivery,
   updateDeliverySchedule,
-} from "../../../services/api/deliveries.api";
+} from '../../../services/api/deliveries.api'
+import { formatDateTime, toDateTimeLocal } from '../../../utils/formatDate'
+import { getApiErrorMessage } from '../../../utils/getApiErrorMessage'
+import { getRecordStatus } from '../../../utils/recordStatus'
 
-import type { AdminDeliveryDetails } from "./types/delivery.types";
+import type { AdminDeliveryDetails } from './types/delivery.types'
 
-import DeliveryStatusBadge from "../../../components/ui/StatusBadge";
-import AvailableReservations from "./components/AvailableReservations";
-import DeliveryItemsTable from "./components/DeliveryItemsTable";
-
-function formatDate(value: string | null) {
-  if (!value) return "Not scheduled";
-
-  const date = new Date(
-    value.includes("Z") || value.includes("+")
-      ? value
-      : `${value.replace(" ", "T")}Z`
-  );
-
-  return Number.isNaN(date.getTime())
-    ? "Invalid date"
-    : date.toLocaleString();
-}
+import AvailableReservations from './components/AvailableReservations'
+import DeliveryItemsTable from './components/DeliveryItemsTable'
+import DeliveryStatusBadge from './components/DeliveryStatusBadge'
+import { canEditBeforeDispatch, deliverySteps, getDeliveryProgress } from './deliveryStatus'
 
 export default function AdminDeliveryDetailsPage() {
-  const { id } = useParams<{ id: string }>();
+  const { id } = useParams<{ id: string }>()
 
-  const [delivery, setDelivery] = useState<AdminDeliveryDetails | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const [actionError, setActionError] = useState("");
-  const [actionLoading, setActionLoading] = useState(false);
+  const deliveryId = Number(id)
+  const validId = Boolean(id) && Number.isInteger(deliveryId) && deliveryId > 0
 
-  const [scheduledAt, setScheduledAt] = useState("");
-  const [trackingReference, setTrackingReference] = useState("");
-  const [notes, setNotes] = useState("");
+  const [delivery, setDelivery] = useState<AdminDeliveryDetails | null>(null)
+  const [error, setError] = useState('')
+  const [notFound, setNotFound] = useState(false)
+  const [reloadKey, setReloadKey] = useState(0)
 
-  const loadDelivery = useCallback(async () => {
-    if (!id) return;
+  // Form fields are filled from the server on the first load and after saving,
+  // so reloading after other actions never overwrites what you are typing
+  const syncFormRef = useRef(true)
+  const [scheduledAt, setScheduledAt] = useState('')
+  const [trackingReference, setTrackingReference] = useState('')
+  const [notes, setNotes] = useState('')
 
-    try {
-      setLoading(true);
-      setError("");
+  const [savingSchedule, setSavingSchedule] = useState(false)
+  const [scheduleError, setScheduleError] = useState('')
+  const [scheduleSaved, setScheduleSaved] = useState(false)
 
-      const response = await getAdminDeliveryById(Number(id));
-      setDelivery(response.data);
-
-      setScheduledAt(
-        response.data.scheduled_at
-          ? response.data.scheduled_at.slice(0, 16).replace(" ", "T")
-          : ""
-      );
-      setTrackingReference(response.data.tracking_reference ?? "");
-      setNotes(response.data.notes ?? "");
-    } catch {
-      setError("Unable to load delivery details.");
-    } finally {
-      setLoading(false);
-    }
-  }, [id]);
+  const [confirmDispatch, setConfirmDispatch] = useState(false)
+  const [dispatching, setDispatching] = useState(false)
+  const [dispatchError, setDispatchError] = useState<string | null>(null)
 
   useEffect(() => {
-    void loadDelivery();
-  }, [loadDelivery]);
+    syncFormRef.current = true
+  }, [deliveryId])
+
+  useEffect(() => {
+    if (!validId) return
+
+    let cancelled = false
+
+    async function loadDelivery() {
+      try {
+        setError('')
+        setNotFound(false)
+
+        const response = await getAdminDeliveryById(deliveryId)
+        if (cancelled) return
+
+        setDelivery(response.data)
+
+        if (syncFormRef.current) {
+          setScheduledAt(toDateTimeLocal(response.data.scheduled_at))
+          setTrackingReference(response.data.tracking_reference ?? '')
+          setNotes(response.data.notes ?? '')
+          syncFormRef.current = false
+        }
+      } catch (err) {
+        if (cancelled) return
+
+        if (isAxiosError(err) && err.response?.status === 404) {
+          setNotFound(true)
+        } else {
+          setError('Unable to load delivery details.')
+        }
+      }
+    }
+
+    void loadDelivery()
+    return () => {
+      cancelled = true
+    }
+  }, [deliveryId, validId, reloadKey])
+
+  function refresh(syncForm = false) {
+    syncFormRef.current = syncForm
+    setReloadKey((key) => key + 1)
+  }
 
   async function handleDispatch() {
-    if (!delivery) return;
-
-    const confirmed = window.confirm(
-      "Dispatch this delivery? The assigned machines will be marked as dispatched in inventory."
-    );
-
-    if (!confirmed) return;
+    if (!delivery) return
 
     try {
-      setActionLoading(true);
-      setActionError("");
+      setDispatching(true)
+      setDispatchError(null)
 
-      await dispatchDelivery(delivery.id);
-      await loadDelivery();
-    } catch {
-      setActionError("Unable to dispatch delivery. Check that machines are assigned and still reserved.");
+      await dispatchDelivery(delivery.id)
+
+      setConfirmDispatch(false)
+      refresh()
+    } catch (err) {
+      setDispatchError(
+        getApiErrorMessage(
+          err,
+          'Unable to dispatch delivery. Check that machines are assigned and still reserved.'
+        )
+      )
     } finally {
-      setActionLoading(false);
+      setDispatching(false)
     }
   }
 
-  async function handleScheduleUpdate() {
-    if (!delivery || !scheduledAt) {
-      setActionError("Please select a schedule date and time.");
-      return;
+  async function handleScheduleUpdate(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+
+    if (!delivery) return
+
+    if (!scheduledAt) {
+      setScheduleError('Please select a schedule date and time.')
+      return
     }
 
     try {
-      setActionLoading(true);
-      setActionError("");
+      setSavingSchedule(true)
+      setScheduleError('')
+      setScheduleSaved(false)
 
       await updateDeliverySchedule(delivery.id, {
         scheduled_at: new Date(scheduledAt).toISOString(),
@@ -111,212 +156,350 @@ export default function AdminDeliveryDetailsPage() {
           tracking_reference: trackingReference.trim(),
         }),
         ...(notes.trim() && { notes: notes.trim() }),
-      });
+      })
 
-      await loadDelivery();
-    } catch {
-      setActionError("Unable to update delivery schedule.");
+      setScheduleSaved(true)
+      refresh(true)
+    } catch (err) {
+      setScheduleError(getApiErrorMessage(err, 'Unable to update delivery schedule.'))
     } finally {
-      setActionLoading(false);
+      setSavingSchedule(false)
     }
   }
 
-  if (loading) {
-    return <p className="text-sm text-gray-500">Loading delivery...</p>;
-  }
+  const backLink = (
+    <Link
+      to="/admin/deliveries"
+      className="inline-flex items-center gap-2 text-sm font-medium text-fg-muted transition-colors hover:text-accent"
+    >
+      <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+      Deliveries
+    </Link>
+  )
 
-  if (error || !delivery) {
+  const current = delivery && delivery.id === deliveryId ? delivery : null
+  const loading = validId && !current && !error && !notFound
+  const showSkeleton = useDelayedVisible(loading)
+
+  if (!validId || notFound) {
     return (
-      <div className="space-y-4">
-        <p className="rounded-lg bg-red-50 p-4 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">
-          {error || "Delivery not found."}
-        </p>
-        <Link to="/admin/deliveries" className="text-sm text-[#C31C2A] hover:underline">
-          Back to deliveries
-        </Link>
+      <div>
+        {backLink}
+        <EmptyState
+          as="h2"
+          className="mt-6"
+          icon={<Truck className="h-7 w-7" aria-hidden="true" />}
+          title="Delivery not found"
+          message="This delivery does not exist or has been removed."
+          action={
+            <Link to="/admin/deliveries" className={buttonStyles()}>
+              Back to deliveries
+            </Link>
+          }
+        />
       </div>
-    );
+    )
   }
 
-  const canAssign = ["pending", "scheduled"].includes(delivery.status);
-  const canDispatch =
-    canAssign &&
-    delivery.items.length > 0 &&
-    delivery.items.every((item) => item.status === "pending");
+  if (loading) {
+    return (
+      <div role="status" aria-label="Loading delivery" className="min-h-[32rem]">
+        {backLink}
+        {showSkeleton && (
+          <>
+            <Skeleton className="mt-6 h-9 w-72" />
+            <div className="mt-8 grid gap-6 lg:grid-cols-3">
+              <div className="space-y-6 lg:col-span-2">
+                <Skeleton className="h-28 rounded-xl" />
+                <Skeleton className="h-64 rounded-xl" />
+              </div>
+              <Skeleton className="h-72 rounded-xl" />
+            </div>
+          </>
+        )}
+      </div>
+    )
+  }
 
-  const canEditSchedule = canAssign;
+  if (!current) {
+    return (
+      <div>
+        {backLink}
+        <ErrorMessage
+          className="mt-6"
+          title="Unable to load delivery"
+          message={error || 'Delivery not found.'}
+          onRetry={() => refresh(true)}
+        />
+      </div>
+    )
+  }
+
+  const canAssign = canEditBeforeDispatch(current.status)
+  const canDispatch =
+    canAssign && current.items.length > 0 && current.items.every((item) => item.status === 'pending')
+  const progress = getDeliveryProgress(current.status)
+  const statusInfo = getRecordStatus(current.status)
+
+  const placeLine = [current.city, current.district, current.province].filter(Boolean).join(', ')
 
   return (
-    <div className="space-y-6">
-      <Link
-        to="/admin/deliveries"
-        className="inline-flex items-center gap-2 text-sm font-medium text-gray-500 hover:text-[#C31C2A]"
-      >
-        <ArrowLeft size={16} />
-        Back to deliveries
-      </Link>
+    <div>
+      {backLink}
 
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
-        <div>
+      <div className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0">
+          <p className="text-sm text-fg-muted">Delivery</p>
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
-              {delivery.delivery_number}
+            <h1 className="break-all font-mono text-2xl font-extrabold tracking-tight sm:text-3xl">
+              {current.delivery_number}
             </h1>
-            <DeliveryStatusBadge>{delivery.status}</DeliveryStatusBadge>
+            <DeliveryStatusBadge status={current.status} />
           </div>
-
-          <p className="mt-1 text-sm text-gray-500">
-            Order {delivery.order_number}
+          <p className="mt-1 text-sm text-fg-muted">
+            For order{' '}
+            <Link
+              to={`/admin/orders/${current.order_id}`}
+              className="font-mono text-accent hover:underline"
+            >
+              {current.order_number}
+            </Link>
           </p>
         </div>
 
         {canDispatch && (
           <Button
-            onClick={() => void handleDispatch()}
-            loading={actionLoading}
+            onClick={() => {
+              setDispatchError(null)
+              setConfirmDispatch(true)
+            }}
           >
-            <Truck size={17} />
+            <Truck className="h-4 w-4" aria-hidden="true" />
             Dispatch delivery
           </Button>
         )}
       </div>
 
-      {actionError && (
-        <p className="rounded-lg bg-red-50 p-4 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">
-          {actionError}
-        </p>
+      {canAssign && !canDispatch && (
+        <div
+          role="status"
+          className="mt-6 flex items-start gap-3 rounded-xl border border-line bg-card p-4 text-sm text-fg-muted"
+        >
+          <Info className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
+          <p>
+            {current.items.length === 0
+              ? 'Assign at least one reserved machine below to enable dispatch.'
+              : 'Dispatch is unavailable because some machines are no longer pending.'}
+          </p>
+        </div>
       )}
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <section className="rounded-xl border border-gray-200 bg-white p-5 dark:border-gray-700 dark:bg-gray-900">
-          <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
-            Delivery address
-          </h2>
-
-          <div className="mt-4 space-y-1 text-sm text-gray-600 dark:text-gray-300">
-            <p>{delivery.address_line}</p>
-            <p>
-              {[delivery.city, delivery.district, delivery.province]
-                .filter(Boolean)
-                .join(", ")}
-            </p>
-            <p>{delivery.country}</p>
-          </div>
-        </section>
-
-        <section className="rounded-xl border border-gray-200 bg-white p-5 dark:border-gray-700 dark:bg-gray-900">
-          <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
-            Shipment progress
-          </h2>
-
-          <div className="mt-4 grid grid-cols-2 gap-4">
-            <div>
-              <p className="text-sm text-gray-500">Total machines</p>
-              <p className="mt-1 text-2xl font-bold text-gray-900 dark:text-white">
-                {delivery.items.length}
-              </p>
-            </div>
-
-            <div>
-              <p className="text-sm text-gray-500">Delivered</p>
-              <p className="mt-1 text-2xl font-bold text-green-600">
-                {delivery.items.filter((item) => item.status === "delivered").length}
-              </p>
-            </div>
-
-            <div>
-              <p className="text-sm text-gray-500">Tracking reference</p>
-              <p className="mt-1 font-medium text-gray-900 dark:text-white">
-                {delivery.tracking_reference || "Not provided"}
-              </p>
-            </div>
-
-            <div>
-              <p className="text-sm text-gray-500">Scheduled</p>
-              <p className="mt-1 font-medium text-gray-900 dark:text-white">
-                {formatDate(delivery.scheduled_at)}
-              </p>
-            </div>
-          </div>
-        </section>
-      </div>
-
-      {canEditSchedule && (
-        <section className="space-y-4 rounded-xl border border-gray-200 bg-white p-5 dark:border-gray-700 dark:bg-gray-900">
-          <div>
-            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
-              Schedule and tracking
-            </h2>
-            <p className="text-sm text-gray-500">
-              You can update these details before dispatch.
-            </p>
-          </div>
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Input
-              label="Scheduled date and time"
-              type="datetime-local"
-              value={scheduledAt}
-              onChange={(event) => setScheduledAt(event.target.value)}
-            />
-
-            <Input
-              label="Tracking reference"
-              value={trackingReference}
-              onChange={(event) => setTrackingReference(event.target.value)}
-            />
-          </div>
-
-          <div>
-            <label className="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-300">
-              Notes
-            </label>
-            <textarea
-              rows={3}
-              maxLength={1000}
-              value={notes}
-              onChange={(event) => setNotes(event.target.value)}
-              className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 outline-none focus:border-[#C31C2A] dark:border-gray-700 dark:bg-gray-950 dark:text-white"
-            />
-          </div>
-
-          <div className="flex justify-end">
-            <Button
-              variant="secondary"
-              onClick={() => void handleScheduleUpdate()}
-              loading={actionLoading}
-              disabled={!scheduledAt}
-            >
-              Save schedule
-            </Button>
-          </div>
-        </section>
-      )}
-
-      {canAssign && (
-        <AvailableReservations
-          deliveryId={delivery.id}
-          orderId={delivery.order_id}
-          onAssigned={() => void loadDelivery()}
+      {error && (
+        <ErrorMessage
+          className="mt-6"
+          title="Unable to refresh the delivery"
+          message={error}
+          onRetry={() => refresh()}
         />
       )}
 
-      <DeliveryItemsTable
-        items={delivery.items}
-        deliveryStatus={delivery.status}
-        onUpdated={() => void loadDelivery()}
-      />
+      <div className="mt-8 grid items-start gap-6 lg:grid-cols-3">
+        {/* Main column */}
+        <div className="space-y-6 lg:col-span-2">
+          <section
+            aria-label="Delivery progress"
+            className="rounded-xl border border-line bg-card p-5 shadow-sm sm:p-6"
+          >
+            {progress === null ? (
+              <div className="flex items-start gap-3">
+                <XCircle className="mt-0.5 h-5 w-5 shrink-0 text-fg-muted" aria-hidden="true" />
+                <div>
+                  <p className="font-semibold text-fg">{statusInfo.label}</p>
+                  <p className="mt-1 text-sm text-fg-muted">This delivery is no longer active.</p>
+                </div>
+              </div>
+            ) : (
+              <ProgressSteps steps={deliverySteps} current={progress} label="Delivery progress" />
+            )}
+          </section>
 
-      {delivery.notes && (
-        <section className="rounded-xl border border-gray-200 bg-white p-5 dark:border-gray-700 dark:bg-gray-900">
-          <h2 className="font-semibold text-gray-900 dark:text-white">
-            Delivery notes
-          </h2>
-          <p className="mt-2 whitespace-pre-wrap text-sm text-gray-600 dark:text-gray-300">
-            {delivery.notes}
-          </p>
-        </section>
-      )}
+          <DeliveryItemsTable
+            items={current.items}
+            deliveryStatus={current.status}
+            onUpdated={() => refresh()}
+          />
+
+          {canAssign && (
+            <AvailableReservations
+              deliveryId={current.id}
+              orderId={current.order_id}
+              onAssigned={() => refresh()}
+            />
+          )}
+
+          {canAssign && (
+            <section
+              aria-labelledby="schedule-heading"
+              className="rounded-xl border border-line bg-card p-5 shadow-sm sm:p-6"
+            >
+              <div className="flex items-start gap-3">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brand-red/10 text-accent">
+                  <CalendarClock className="h-5 w-5" aria-hidden="true" />
+                </span>
+                <div>
+                  <h2 id="schedule-heading" className="font-semibold text-fg">
+                    Schedule and tracking
+                  </h2>
+                  <p className="mt-0.5 text-sm text-fg-muted">
+                    You can update these details before dispatch. Times use this browser's time zone.
+                  </p>
+                </div>
+              </div>
+
+              <form onSubmit={handleScheduleUpdate} className="mt-6 space-y-5">
+                <div className="grid gap-5 sm:grid-cols-2">
+                  <Input
+                    label="Scheduled date and time"
+                    type="datetime-local"
+                    required
+                    value={scheduledAt}
+                    onChange={(event) => {
+                      setScheduleSaved(false)
+                      setScheduledAt(event.target.value)
+                    }}
+                  />
+
+                  <Input
+                    label="Tracking reference"
+                    value={trackingReference}
+                    onChange={(event) => {
+                      setScheduleSaved(false)
+                      setTrackingReference(event.target.value)
+                    }}
+                  />
+                </div>
+
+                <Textarea
+                  label="Notes"
+                  rows={3}
+                  maxLength={1000}
+                  showCount
+                  value={notes}
+                  onChange={(event) => {
+                    setScheduleSaved(false)
+                    setNotes(event.target.value)
+                  }}
+                />
+
+                {scheduleError && (
+                  <p
+                    role="alert"
+                    className="rounded-lg border border-danger-line bg-danger-bg px-4 py-3 text-sm text-danger"
+                  >
+                    {scheduleError}
+                  </p>
+                )}
+
+                {scheduleSaved && (
+                  <p
+                    role="status"
+                    className="flex items-center gap-2 rounded-lg border border-success-line bg-success-bg px-4 py-3 text-sm text-success"
+                  >
+                    <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    Schedule saved.
+                  </p>
+                )}
+
+                <div className="flex justify-end">
+                  <Button
+                    type="submit"
+                    variant="secondary"
+                    loading={savingSchedule}
+                    loadingText="Saving..."
+                    disabled={!scheduledAt}
+                  >
+                    <Save className="h-4 w-4" aria-hidden="true" />
+                    Save schedule
+                  </Button>
+                </div>
+              </form>
+            </section>
+          )}
+        </div>
+
+        {/* Side column */}
+        <aside className="space-y-6 lg:sticky lg:top-24">
+          <section
+            aria-labelledby="info-heading"
+            className="rounded-xl border border-line border-t-4 border-t-brand-red bg-card p-5 shadow-sm"
+          >
+            <h2 id="info-heading" className="text-sm font-semibold text-fg">
+              Delivery information
+            </h2>
+
+            <dl className="mt-4 space-y-4 text-sm">
+              <div className="flex items-start gap-3">
+                <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-fg-muted" aria-hidden="true" />
+                <div className="min-w-0">
+                  <dt className="text-fg-muted">Delivery address</dt>
+                  <dd className="font-medium leading-6 text-fg">
+                    {current.address_line}
+                    <br />
+                    {placeLine}
+                    <br />
+                    {current.country}
+                  </dd>
+                </div>
+              </div>
+
+              <div className="flex items-start gap-3">
+                <CalendarClock className="mt-0.5 h-4 w-4 shrink-0 text-fg-muted" aria-hidden="true" />
+                <div>
+                  <dt className="text-fg-muted">Scheduled</dt>
+                  <dd className="font-medium text-fg">
+                    {current.scheduled_at ? formatDateTime(current.scheduled_at) : 'Not scheduled yet'}
+                  </dd>
+                </div>
+              </div>
+
+              <div className="flex items-start gap-3">
+                <Hash className="mt-0.5 h-4 w-4 shrink-0 text-fg-muted" aria-hidden="true" />
+                <div className="min-w-0">
+                  <dt className="text-fg-muted">Tracking reference</dt>
+                  <dd className="break-all font-mono font-medium text-fg">
+                    {current.tracking_reference || 'Not provided'}
+                  </dd>
+                </div>
+              </div>
+            </dl>
+          </section>
+
+          {current.notes && (
+            <section
+              aria-labelledby="notes-heading"
+              className="rounded-xl border border-line bg-card p-5 shadow-sm"
+            >
+              <h2 id="notes-heading" className="flex items-center gap-2 text-sm font-semibold text-fg">
+                <StickyNote className="h-4 w-4 text-accent" aria-hidden="true" />
+                Delivery notes
+              </h2>
+              <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-fg-muted">{current.notes}</p>
+            </section>
+          )}
+        </aside>
+      </div>
+
+      <ConfirmDialog
+        open={confirmDispatch}
+        title="Dispatch this delivery?"
+        description="The assigned machines will be marked as dispatched in inventory. After dispatching, machines can no longer be assigned or the schedule edited."
+        confirmLabel="Dispatch delivery"
+        loadingLabel="Dispatching..."
+        loading={dispatching}
+        error={dispatchError}
+        onConfirm={() => void handleDispatch()}
+        onCancel={() => setConfirmDispatch(false)}
+      />
     </div>
-  );
+  )
 }

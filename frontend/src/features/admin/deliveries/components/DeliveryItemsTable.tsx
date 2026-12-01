@@ -1,118 +1,147 @@
+import { useState } from 'react'
+import { CheckCircle2, Package } from 'lucide-react'
 
-import { useState } from "react";
+import Button from '../../../../components/ui/Button'
+import ConfirmDialog from '../../../../components/ui/ConfirmDialog'
+import RecordTable, { type RecordColumn } from '../../../../components/ui/RecordTable'
+import { markDeliveryItemDelivered } from '../../../../services/api/deliveries.api'
+import { getApiErrorMessage } from '../../../../utils/getApiErrorMessage'
 
-import Button from "../../../../components/ui/Button";
-
-import { markDeliveryItemDelivered } from "../../../../services/api/deliveries.api";
-
-import type { AdminDeliveryItem } from "../types/delivery.types";
-import DeliveryStatusBadge from "../../../../components/ui/StatusBadge";
+import type { AdminDeliveryItem } from '../types/delivery.types'
+import DeliveryStatusBadge from './DeliveryStatusBadge'
 
 interface Props {
-  items: AdminDeliveryItem[];
-  deliveryStatus: string;
-  onUpdated: () => void;
+  items: AdminDeliveryItem[]
+  deliveryStatus: string
+  onUpdated: () => void
 }
 
-export default function DeliveryItemsTable({
-  items,
-  deliveryStatus,
-  onUpdated,
-}: Props) {
-  const [updatingId, setUpdatingId] = useState<number | null>(null);
-  const [error, setError] = useState("");
+export default function DeliveryItemsTable({ items, deliveryStatus, onUpdated }: Props) {
+  const [confirmItem, setConfirmItem] = useState<AdminDeliveryItem | null>(null)
+  const [updating, setUpdating] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
-  async function handleDelivered(itemId: number) {
-    const confirmed = window.confirm(
-      "Confirm that this machine has been delivered to the customer?"
-    );
-
-    if (!confirmed) return;
+  async function handleDelivered() {
+    if (!confirmItem) return
 
     try {
-      setUpdatingId(itemId);
-      setError("");
+      setUpdating(true)
+      setError(null)
 
-      await markDeliveryItemDelivered(itemId);
-      onUpdated();
-    } catch {
-      setError("Unable to update delivery item. Please refresh and try again.");
+      await markDeliveryItemDelivered(confirmItem.id)
+
+      setConfirmItem(null)
+      onUpdated()
+    } catch (err) {
+      setError(
+        getApiErrorMessage(err, 'Unable to update delivery item. Please refresh and try again.')
+      )
     } finally {
-      setUpdatingId(null);
+      setUpdating(false)
     }
   }
 
+  const deliveredCount = items.filter((item) => item.status === 'delivered').length
+  const canMarkDelivered = ['dispatched', 'partially_delivered'].includes(deliveryStatus)
+
+  const columns: RecordColumn<AdminDeliveryItem>[] = [
+    {
+      key: 'serial',
+      header: 'Serial number',
+      render: (item) => <span className="font-mono">{item.serial_number}</span>,
+    },
+    {
+      key: 'machine',
+      header: 'Machine',
+      render: (item) => item.machine_model_name || `Machine #${item.machine_model_id}`,
+    },
+    { key: 'status', header: 'Status', render: (item) => <DeliveryStatusBadge status={item.status} /> },
+    {
+      key: 'action',
+      header: 'Action',
+      align: 'right',
+      render: (item) => {
+        if (item.status === 'dispatched' && canMarkDelivered) {
+          return (
+            <Button
+              size="sm"
+              onClick={() => {
+                setError(null)
+                setConfirmItem(item)
+              }}
+              aria-label={`Mark ${item.serial_number} as delivered`}
+            >
+              Mark delivered
+            </Button>
+          )
+        }
+
+        if (item.status === 'delivered') {
+          return (
+            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-success">
+              <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+              Delivered
+            </span>
+          )
+        }
+
+        return <span className="text-xs text-fg-muted">Awaiting dispatch</span>
+      },
+    },
+  ]
+
   return (
-    <div className="space-y-3">
-      <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
-        Machines in this delivery
-      </h2>
+    <section
+      aria-labelledby="items-heading"
+      className="rounded-xl border border-line bg-card p-5 shadow-sm sm:p-6"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brand-red/10 text-accent">
+            <Package className="h-5 w-5" aria-hidden="true" />
+          </span>
+          <h2 id="items-heading" className="font-semibold text-fg">
+            Machines in this delivery
+          </h2>
+        </div>
 
-      {error && (
-        <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">
-          {error}
-        </p>
-      )}
-
-      <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-900">
-        <table className="w-full text-left text-sm">
-          <thead className="bg-gray-50 text-gray-600 dark:bg-gray-800 dark:text-gray-300">
-            <tr>
-              <th className="px-4 py-3">Serial number</th>
-              <th className="px-4 py-3">Machine</th>
-              <th className="px-4 py-3">Status</th>
-              <th className="px-4 py-3 text-right">Action</th>
-            </tr>
-          </thead>
-
-          <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
-            {items.length === 0 ? (
-              <tr>
-                <td colSpan={4} className="px-4 py-8 text-center text-gray-500">
-                  No machines have been assigned to this delivery yet.
-                </td>
-              </tr>
-            ) : (
-              items.map((item) => (
-                <tr key={item.id}>
-                  <td className="px-4 py-4 font-medium text-gray-900 dark:text-white">
-                    {item.serial_number}
-                  </td>
-
-                  <td className="px-4 py-4 text-gray-700 dark:text-gray-300">
-                    {item.machine_model_name || `Machine #${item.machine_model_id}`}
-                  </td>
-
-                  <td className="px-4 py-4">
-                    <DeliveryStatusBadge>{item.status}</DeliveryStatusBadge>
-                  </td>
-
-                  <td className="px-4 py-4 text-right">
-                    {item.status === "dispatched" &&
-                    ["dispatched", "partially_delivered"].includes(deliveryStatus) ? (
-                      <Button
-                        size="sm"
-                        onClick={() => void handleDelivered(item.id)}
-                        loading={updatingId === item.id}
-                      >
-                        Mark delivered
-                      </Button>
-                    ) : item.status === "delivered" ? (
-                      <span className="text-xs font-medium text-green-600">
-                        Delivered
-                      </span>
-                    ) : (
-                      <span className="text-xs text-gray-400">
-                        Awaiting dispatch
-                      </span>
-                    )}
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
+        {items.length > 0 && (
+          <span className="rounded-full bg-hover px-3 py-1 text-xs font-semibold tabular-nums text-fg-muted">
+            {deliveredCount} of {items.length} delivered
+          </span>
+        )}
       </div>
-    </div>
-  );
+
+      <div className="mt-5">
+        {items.length === 0 ? (
+          <p className="rounded-lg bg-surface-alt p-4 text-sm text-fg-muted">
+            No machines have been assigned to this delivery yet.
+          </p>
+        ) : (
+          <RecordTable
+            caption="Machines in this delivery"
+            columns={columns}
+            rows={items}
+            getKey={(item) => item.id}
+          />
+        )}
+      </div>
+
+      <ConfirmDialog
+        open={confirmItem !== null}
+        title="Mark this machine as delivered?"
+        description={
+          confirmItem
+            ? `Confirm that ${confirmItem.serial_number} has been delivered to the customer.`
+            : ''
+        }
+        confirmLabel="Mark delivered"
+        loadingLabel="Updating..."
+        loading={updating}
+        error={error}
+        onConfirm={() => void handleDelivered()}
+        onCancel={() => setConfirmItem(null)}
+      />
+    </section>
+  )
 }
