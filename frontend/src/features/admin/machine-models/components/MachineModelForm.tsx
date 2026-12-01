@@ -1,5 +1,6 @@
+
 import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'react'
-import { Braces, Image as ImageIcon, Package } from 'lucide-react'
+import { Braces, Package } from 'lucide-react'
 
 import Button from '../../../../components/ui/Button'
 import FormField from '../../../../components/ui/FormField'
@@ -10,10 +11,12 @@ import Textarea from '../../../../components/ui/Textarea'
 import { describedByIds, fieldClass } from '../../../../components/ui/fieldStyles'
 import { formatNpr } from '../../../../utils/formatPrice'
 import { getImageUrl } from '../../../../utils/imageUrl'
+import MachineImageGallery from '../components/MachineImageGallery'
 
 import type {
   AdminMachine,
   MachineCategory,
+  MachineImage,
 } from '../../../public/machine-catalog/types/machine.types'
 
 import type { MachinePayload } from '../../../../services/api/machines.api'
@@ -21,7 +24,9 @@ import type { MachinePayload } from '../../../../services/api/machines.api'
 interface MachineModelFormProps {
   categories: MachineCategory[]
   initialMachine?: AdminMachine
-  onSubmit: (data: MachinePayload) => Promise<void>
+  onSubmit: (data: MachinePayload, files: File[]) => Promise<void>
+  onSetPrimaryImage?: (imageId: number) => Promise<MachineImage[]>
+  onDeleteImage?: (imageId: number) => Promise<MachineImage[]>
   onCancel?: () => void
   isSubmitting: boolean
   submitLabel: string
@@ -40,7 +45,7 @@ interface FormValues {
 const specsExample = JSON.stringify(
   { capacity: '300 items', type: 'Beverage', power: '220 V' },
   null,
-  2
+  2,
 )
 
 function createSlug(value: string) {
@@ -57,7 +62,11 @@ function formatSpecifications(value: string | null | undefined) {
   try {
     const parsed = JSON.parse(value)
 
-    if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)) {
+    if (
+      typeof parsed === 'object' &&
+      parsed !== null &&
+      !Array.isArray(parsed)
+    ) {
       return JSON.stringify(parsed, null, 2)
     }
   } catch {
@@ -92,13 +101,26 @@ function inspectSpecs(text: string): SpecsState {
   try {
     const parsed: unknown = JSON.parse(trimmed)
 
-    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
-      return { state: 'invalid', message: 'Must be an object in { } braces' }
+    if (
+      typeof parsed !== 'object' ||
+      parsed === null ||
+      Array.isArray(parsed)
+    ) {
+      return {
+        state: 'invalid',
+        message: 'Must be an object in { } braces',
+      }
     }
 
-    return { state: 'valid', count: Object.keys(parsed).length }
+    return {
+      state: 'valid',
+      count: Object.keys(parsed).length,
+    }
   } catch {
-    return { state: 'invalid', message: 'Not valid JSON yet' }
+    return {
+      state: 'invalid',
+      message: 'Not valid JSON yet',
+    }
   }
 }
 
@@ -118,20 +140,36 @@ function FormSection({
       <div className="flex items-start justify-between gap-3">
         <div>
           <h2 className="text-base font-semibold text-fg">{title}</h2>
-          {description && <p className="mt-1 text-sm text-fg-muted">{description}</p>}
+          {description && (
+            <p className="mt-1 text-sm text-fg-muted">{description}</p>
+          )}
         </div>
+
         {badge}
       </div>
+
       <div className="mt-5">{children}</div>
     </section>
   )
 }
 
-function ImageBox({ url, className }: { url: string | null; className: string }) {
+function ImageBox({
+  url,
+  className,
+}: {
+  url: string | null
+  className: string
+}) {
   const [failed, setFailed] = useState(false)
 
+  useEffect(() => {
+    setFailed(false)
+  }, [url])
+
   return (
-    <div className={`flex items-center justify-center overflow-hidden bg-surface-alt ${className}`}>
+    <div
+      className={`flex items-center justify-center overflow-hidden bg-surface-alt ${className}`}
+    >
       {url && !failed ? (
         <img
           src={url}
@@ -140,7 +178,10 @@ function ImageBox({ url, className }: { url: string | null; className: string })
           className="h-full w-full object-cover"
         />
       ) : (
-        <Package className="h-8 w-8 text-fg-muted" aria-hidden="true" />
+        <Package
+          className="h-8 w-8 text-fg-muted"
+          aria-hidden="true"
+        />
       )}
     </div>
   )
@@ -150,17 +191,24 @@ function MachineModelForm({
   categories,
   initialMachine,
   onSubmit,
+  onSetPrimaryImage,
+  onDeleteImage,
   onCancel,
   isSubmitting,
   submitLabel,
 }: MachineModelFormProps) {
   const priceId = useId()
 
-  const [values, setValues] = useState<FormValues>(() => toFormValues(initialMachine))
-  const [slugManuallyEdited, setSlugManuallyEdited] = useState(Boolean(initialMachine))
+  const [values, setValues] = useState<FormValues>(() =>
+    toFormValues(initialMachine),
+  )
+  const [slugManuallyEdited, setSlugManuallyEdited] = useState(
+    Boolean(initialMachine),
+  )
   const [formError, setFormError] = useState('')
+  const [selectedFiles, setSelectedFiles] = useState<File[]>([])
 
-  // Keep the form synchronized if the machine details finish loading.
+  // Synchronize form values when machine details finish loading.
   useEffect(() => {
     if (!initialMachine) return
 
@@ -168,7 +216,10 @@ function MachineModelForm({
     setSlugManuallyEdited(true)
   }, [initialMachine])
 
-  function updateField<K extends keyof FormValues>(field: K, value: FormValues[K]) {
+  function updateField<K extends keyof FormValues>(
+    field: K,
+    value: FormValues[K],
+  ) {
     setValues((current) => ({
       ...current,
       [field]: value,
@@ -186,7 +237,11 @@ function MachineModelForm({
   function formatSpecsField() {
     try {
       const parsed: unknown = JSON.parse(values.specifications)
-      updateField('specifications', JSON.stringify(parsed, null, 2))
+
+      updateField(
+        'specifications',
+        JSON.stringify(parsed, null, 2),
+      )
     } catch {
       // The button is disabled unless the text is valid JSON.
     }
@@ -211,13 +266,22 @@ function MachineModelForm({
       return
     }
 
+    if (!values.category_id || !Number.isInteger(Number(values.category_id))) {
+      setFormError('Please select a valid machine category.')
+      return
+    }
+
     const specifications = values.specifications.trim()
 
     if (specifications) {
       try {
         const parsed: unknown = JSON.parse(specifications)
 
-        if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+        if (
+          typeof parsed !== 'object' ||
+          parsed === null ||
+          Array.isArray(parsed)
+        ) {
           setFormError('Specifications must be a JSON object.')
           return
         }
@@ -228,18 +292,25 @@ function MachineModelForm({
     }
 
     try {
-      await onSubmit({
-        category_id: Number(values.category_id),
-        name: values.name.trim(),
-        model_number: values.model_number.trim(),
-        slug: values.slug.trim(),
-        description: values.description.trim() || null,
-        specifications: specifications ? JSON.stringify(JSON.parse(specifications)) : null,
-        base_price_paisa: priceInPaisa,
-      })
+      await onSubmit(
+        {
+          category_id: Number(values.category_id),
+          name: values.name.trim(),
+          model_number: values.model_number.trim(),
+          slug: values.slug.trim(),
+          description: values.description.trim() || null,
+          specifications: specifications
+            ? JSON.stringify(JSON.parse(specifications))
+            : null,
+          base_price_paisa: priceInPaisa,
+        },
+        selectedFiles,
+      )
     } catch (error) {
       setFormError(
-        error instanceof Error ? error.message : 'Something went wrong. Please try again.'
+        error instanceof Error
+          ? error.message
+          : 'Something went wrong. Please try again.',
       )
     }
   }
@@ -248,13 +319,22 @@ function MachineModelForm({
   const specs = inspectSpecs(values.specifications)
 
   const priceNumber = Number(values.price_npr)
-  const priceValid = values.price_npr !== '' && Number.isFinite(priceNumber) && priceNumber >= 0
-  const categoryName = categories.find((c) => String(c.id) === values.category_id)?.name
+  const priceValid =
+    values.price_npr !== '' &&
+    Number.isFinite(priceNumber) &&
+    priceNumber >= 0
+
+  const categoryName = categories.find(
+    (category) => String(category.id) === values.category_id,
+  )?.name
 
   const baseline = toFormValues(initialMachine)
-  const isDirty = (Object.keys(values) as (keyof FormValues)[]).some(
-    (key) => values[key] !== baseline[key]
-  )
+
+  const isDirty = (
+    Object.keys(values) as (keyof FormValues)[]
+  ).some((key) => values[key] !== baseline[key])
+
+  const hasPendingImages = selectedFiles.length > 0
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
@@ -270,7 +350,9 @@ function MachineModelForm({
                 label="Machine name"
                 placeholder="e.g. Smart Vending Machine"
                 value={values.name}
-                onChange={(event) => handleNameChange(event.target.value)}
+                onChange={(event) =>
+                  handleNameChange(event.target.value)
+                }
                 minLength={2}
                 maxLength={150}
                 required
@@ -280,7 +362,9 @@ function MachineModelForm({
                 label="Model number"
                 placeholder="e.g. G24-SM-100"
                 value={values.model_number}
-                onChange={(event) => updateField('model_number', event.target.value)}
+                onChange={(event) =>
+                  updateField('model_number', event.target.value)
+                }
                 minLength={2}
                 maxLength={50}
                 required
@@ -289,7 +373,9 @@ function MachineModelForm({
               <Select
                 label="Category"
                 value={values.category_id}
-                onChange={(event) => updateField('category_id', event.target.value)}
+                onChange={(event) =>
+                  updateField('category_id', event.target.value)
+                }
                 options={categories.map((category) => ({
                   label: category.name,
                   value: String(category.id),
@@ -331,6 +417,7 @@ function MachineModelForm({
                     <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm font-medium text-fg-muted">
                       NPR
                     </span>
+
                     <input
                       id={priceId}
                       type="number"
@@ -339,12 +426,14 @@ function MachineModelForm({
                       step="0.01"
                       placeholder="150000"
                       value={values.price_npr}
-                      onChange={(event) => updateField('price_npr', event.target.value)}
+                      onChange={(event) =>
+                        updateField('price_npr', event.target.value)
+                      }
                       required
                       aria-describedby={describedByIds(
                         priceId,
                         'Enter the amount in rupees.',
-                        undefined
+                        undefined,
                       )}
                       className={`${fieldClass(false)} pl-12 tabular-nums`}
                     />
@@ -356,7 +445,9 @@ function MachineModelForm({
                 label="Description"
                 placeholder="Describe the machine and its main features..."
                 value={values.description}
-                onChange={(event) => updateField('description', event.target.value)}
+                onChange={(event) =>
+                  updateField('description', event.target.value)
+                }
                 maxLength={5000}
                 showCount
                 rows={5}
@@ -372,7 +463,9 @@ function MachineModelForm({
               label="Specifications (JSON)"
               placeholder={specsExample}
               value={values.specifications}
-              onChange={(event) => updateField('specifications', event.target.value)}
+              onChange={(event) =>
+                updateField('specifications', event.target.value)
+              }
               maxLength={10000}
               showCount
               rows={8}
@@ -383,14 +476,21 @@ function MachineModelForm({
 
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
               <div aria-live="polite">
-                {specs.state === 'empty' && <StatusBadge tone="neutral">Optional</StatusBadge>}
+                {specs.state === 'empty' && (
+                  <StatusBadge tone="neutral">Optional</StatusBadge>
+                )}
+
                 {specs.state === 'valid' && (
                   <StatusBadge tone="success">
-                    Valid, {specs.count} {specs.count === 1 ? 'spec' : 'specs'}
+                    Valid, {specs.count}{' '}
+                    {specs.count === 1 ? 'spec' : 'specs'}
                   </StatusBadge>
                 )}
+
                 {specs.state === 'invalid' && (
-                  <StatusBadge tone="warning">{specs.message}</StatusBadge>
+                  <StatusBadge tone="warning">
+                    {specs.message}
+                  </StatusBadge>
                 )}
               </div>
 
@@ -400,7 +500,9 @@ function MachineModelForm({
                     type="button"
                     variant="ghost"
                     size="sm"
-                    onClick={() => updateField('specifications', specsExample)}
+                    onClick={() =>
+                      updateField('specifications', specsExample)
+                    }
                   >
                     Use example
                   </Button>
@@ -424,8 +526,13 @@ function MachineModelForm({
         {/* Side column */}
         <aside className="space-y-6 lg:sticky lg:top-24">
           <section className="rounded-xl border border-line bg-card p-5 shadow-sm">
-            <h2 className="text-sm font-semibold text-fg">Catalogue preview</h2>
-            <p className="mt-1 text-xs text-fg-muted">How this machine will look to customers.</p>
+            <h2 className="text-sm font-semibold text-fg">
+              Catalogue preview
+            </h2>
+
+            <p className="mt-1 text-xs text-fg-muted">
+              How this machine will look to customers.
+            </p>
 
             <div className="mt-4 overflow-hidden rounded-xl border border-line bg-surface">
               <ImageBox url={imageUrl} className="h-32" />
@@ -436,11 +543,19 @@ function MachineModelForm({
                     {categoryName}
                   </p>
                 )}
-                <p className="mt-2 font-semibold text-fg">{values.name || 'Machine name'}</p>
-                <p className="text-xs text-fg-muted">Model: {values.model_number || '—'}</p>
+
+                <p className="mt-2 font-semibold text-fg">
+                  {values.name || 'Machine name'}
+                </p>
+
+                <p className="text-xs text-fg-muted">
+                  Model: {values.model_number || '—'}
+                </p>
 
                 {values.description && (
-                  <p className="mt-2 line-clamp-2 text-xs text-fg-muted">{values.description}</p>
+                  <p className="mt-2 line-clamp-2 text-xs text-fg-muted">
+                    {values.description}
+                  </p>
                 )}
 
                 <p className="mt-3 text-base font-bold tabular-nums text-fg">
@@ -450,28 +565,13 @@ function MachineModelForm({
             </div>
           </section>
 
-          <FormSection
-            title="Machine images"
-            description="Image upload is not available yet."
-            badge={<StatusBadge tone="neutral">Coming later</StatusBadge>}
-          >
-            <div className="rounded-lg border border-dashed border-line bg-surface-alt p-4 text-center">
-              {imageUrl ? (
-                <>
-                  <ImageBox url={imageUrl} className="mx-auto h-24 w-24 rounded-lg" />
-                  <p className="mt-2 text-sm font-medium text-fg">Current primary image</p>
-                </>
-              ) : (
-                <>
-                  <ImageIcon className="mx-auto h-8 w-8 text-fg-muted" aria-hidden="true" />
-                  <p className="mt-2 text-sm font-medium text-fg">No image yet</p>
-                </>
-              )}
-              <p className="mt-1 text-xs text-fg-muted">
-                Several images per model can be managed here once image storage is set up.
-              </p>
-            </div>
-          </FormSection>
+          <MachineImageGallery
+            images={initialMachine?.images ?? []}
+            onFilesChange={setSelectedFiles}
+            onSetPrimary={onSetPrimaryImage}
+            onDeleteImage={onDeleteImage}
+            disabled={isSubmitting}
+          />
         </aside>
       </div>
 
@@ -487,15 +587,24 @@ function MachineModelForm({
         )}
 
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <p className="flex items-center gap-2 text-sm text-fg-muted" aria-live="polite">
-            {isDirty && (
-              <span className="h-2 w-2 rounded-full bg-brand-red" aria-hidden="true" />
+          <p
+            className="flex items-center gap-2 text-sm text-fg-muted"
+            aria-live="polite"
+          >
+            {(isDirty || hasPendingImages) && (
+              <span
+                className="h-2 w-2 rounded-full bg-brand-red"
+                aria-hidden="true"
+              />
             )}
-            {isDirty
-              ? 'You have unsaved changes.'
-              : initialMachine
-                ? 'No changes to save.'
-                : 'Fill in the required fields to continue.'}
+
+            {hasPendingImages
+              ? `${selectedFiles.length} new image(s) ready to upload.`
+              : isDirty
+                ? 'You have unsaved changes.'
+                : initialMachine
+                  ? 'No changes to save.'
+                  : 'Fill in the required fields to continue.'}
           </p>
 
           <div className="flex flex-col-reverse gap-2 sm:flex-row">

@@ -1,115 +1,48 @@
+import RecordTable, { type RecordColumn } from '../../../../components/ui/RecordTable'
+import StatusBadge from '../../../../components/ui/StatusBadge'
+import { formatDate } from '../../../../utils/formatDate'
 
-import type { InventoryMachine } from "../types/inventory.types";
+import type { InventoryMachine } from '../types/inventory.types'
+import { inventoryStatusInfo } from './inventoryStatus'
 
 interface Props {
-  inventory: InventoryMachine[];
-  loading: boolean;
+  inventory: InventoryMachine[]
 }
 
-function formatDate(date: string | null) {
-  if (!date) return "—";
+const columns: RecordColumn<InventoryMachine>[] = [
+  {
+    key: 'serial',
+    header: 'Serial number',
+    render: (machine) => <span className="font-mono">{machine.serial_number}</span>,
+  },
+  { key: 'model', header: 'Machine model', render: (machine) => machine.machine_model_name },
+  { key: 'warehouse', header: 'Warehouse', render: (machine) => machine.warehouse_name },
+  {
+    key: 'status',
+    header: 'Status',
+    render: (machine) => {
+      // An unknown status from the backend still shows as a plain badge
+      const info = inventoryStatusInfo[machine.status] ?? { label: machine.status, tone: 'neutral' }
+      return <StatusBadge tone={info.tone}>{info.label}</StatusBadge>
+    },
+  },
+  {
+    key: 'purchase',
+    header: 'Purchase date',
+    render: (machine) => (machine.purchase_date ? formatDate(machine.purchase_date) : '—'),
+  },
+  { key: 'registered', header: 'Registered', render: (machine) => formatDate(machine.created_at) },
+]
 
-  return new Date(date).toLocaleDateString("en-NP", {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-  });
-}
-
-function StatusBadge({ status }: { status: InventoryMachine["status"] }) {
-  const styles: Record<InventoryMachine["status"], string> = {
-    available:
-      "bg-green-100 text-green-700 dark:bg-green-950 dark:text-green-300",
-    reserved:
-      "bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300",
-    dispatched:
-      "bg-purple-100 text-purple-700 dark:bg-purple-950 dark:text-purple-300",
-    maintenance:
-      "bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300",
-    returned:
-      "bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300",
-  };
-
+export default function InventoryTable({ inventory }: Props) {
   return (
-    <span
-      className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium capitalize ${styles[status]}`}
-    >
-      {status}
-    </span>
-  );
-}
-
-export default function InventoryTable({ inventory, loading }: Props) {
-  if (loading) {
-    return (
-      <div className="rounded-xl border border-gray-200 bg-white p-8 text-center text-sm text-gray-500 dark:border-gray-700 dark:bg-gray-900">
-        Loading inventory...
-      </div>
-    );
-  }
-
-  if (inventory.length === 0) {
-    return (
-      <div className="rounded-xl border border-gray-200 bg-white p-10 text-center dark:border-gray-700 dark:bg-gray-900">
-        <h3 className="font-semibold text-gray-900 dark:text-white">
-          No inventory found
-        </h3>
-        <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-          Register a machine or change your search filters.
-        </p>
-      </div>
-    );
-  }
-
-  return (
-    <div className="overflow-hidden rounded-xl border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-900">
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[850px] text-left text-sm">
-          <thead className="bg-gray-50 text-xs uppercase text-gray-500 dark:bg-gray-800 dark:text-gray-400">
-            <tr>
-              <th className="px-5 py-3">Serial number</th>
-              <th className="px-5 py-3">Machine model</th>
-              <th className="px-5 py-3">Warehouse</th>
-              <th className="px-5 py-3">Status</th>
-              <th className="px-5 py-3">Purchase date</th>
-              <th className="px-5 py-3">Registered</th>
-            </tr>
-          </thead>
-
-          <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
-            {inventory.map((machine) => (
-              <tr
-                key={machine.id}
-                className="hover:bg-gray-50 dark:hover:bg-gray-800/60"
-              >
-                <td className="whitespace-nowrap px-5 py-4 font-medium text-gray-900 dark:text-white">
-                  {machine.serial_number}
-                </td>
-
-                <td className="px-5 py-4 text-gray-700 dark:text-gray-300">
-                  {machine.machine_model_name}
-                </td>
-
-                <td className="px-5 py-4 text-gray-700 dark:text-gray-300">
-                  {machine.warehouse_name}
-                </td>
-
-                <td className="px-5 py-4">
-                  <StatusBadge status={machine.status} />
-                </td>
-
-                <td className="whitespace-nowrap px-5 py-4 text-gray-500 dark:text-gray-400">
-                  {formatDate(machine.purchase_date)}
-                </td>
-
-                <td className="whitespace-nowrap px-5 py-4 text-gray-500 dark:text-gray-400">
-                  {formatDate(machine.created_at)}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+    <div className="rounded-xl border border-line bg-card p-4 shadow-sm sm:p-5">
+      <RecordTable
+        caption="Inventory machines"
+        columns={columns}
+        rows={inventory}
+        getKey={(machine) => machine.id}
+      />
     </div>
-  );
+  )
 }

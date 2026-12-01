@@ -6,7 +6,7 @@ import EmptyState from '../../../components/ui/EmptyState'
 import ErrorMessage from '../../../components/ui/ErrorMessage'
 import Skeleton from '../../../components/ui/Skeleton'
 import { useDelayedVisible } from '../../../hooks/useDelayedVisible'
-import { createMachine, getMachineCategories } from '../../../services/api/machines.api'
+import { createMachine, getMachineCategories, uploadMachineImages, } from '../../../services/api/machines.api'
 import { getApiErrorMessage } from '../../../utils/getApiErrorMessage'
 
 import MachineModelForm from './components/MachineModelForm'
@@ -50,14 +50,31 @@ function CreateMachineModelPage() {
     }
   }, [reloadKey])
 
-  async function handleSubmit(data: MachinePayload) {
+  async function handleSubmit(data: MachinePayload, files: File[]) {
     setIsSubmitting(true)
 
     try {
-      await createMachine(data)
-      navigate('/admin/machines')
+      // Create the machine model.
+      const response = await createMachine(data)
+
+      // Upload images using the newly created machine ID.
+      if (files.length > 0) {
+        await uploadMachineImages(response.machine.id, files)
+      }
+
+      // Return to the machine list.
+      navigate('/admin/machines', {
+        state: {
+          successMessage:
+            files.length > 0
+              ? 'Machine model and images created successfully.'
+              : 'Machine model created successfully.',
+        },
+      })
     } catch (error) {
-      throw new Error(getApiErrorMessage(error, 'Failed to create machine model.'))
+      throw new Error(
+        getApiErrorMessage(error, 'Failed to create machine model.'),
+      )
     } finally {
       setIsSubmitting(false)
     }

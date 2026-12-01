@@ -9,7 +9,7 @@ import { getMachineById } from '../../../services/api/machines.api'
 import { getImageUrl } from '../../../utils/imageUrl'
 import { formatNpr } from '../../../utils/formatPrice'
 
-import type { Machine, MachineImage  } from '../machine-catalog/types/machine.types'
+import type { Machine  } from '../machine-catalog/types/machine.types'
 
 import MachineGallery, { type GalleryImage } from './components/MachineGallery'
 import MachineSpecifications from './components/MachineSpecifications'
@@ -23,19 +23,34 @@ const highlights = [
 
 // Uses the images list when the API sends it, otherwise falls back to primary_image
 function buildGalleryImages(machine: Machine): GalleryImage[] {
-  const list: MachineImage[] = machine.images?.length
+  const list = machine.images?.length
     ? [...machine.images].sort((a, b) => {
-      const primary = Number(Boolean(b.is_primary)) - Number(Boolean(a.is_primary))
-      return primary || (a.sort_order ?? 0) - (b.sort_order ?? 0)
-    })
-    : machine.primary_image
-      ? [{ id: 0, image_path: machine.primary_image }]
-      : [];
+        const primary =
+          Number(Boolean(b.is_primary)) - Number(Boolean(a.is_primary))
 
-  return list.flatMap((image, i) => {
+        return primary || a.display_order - b.display_order
+      })
+    : machine.primary_image
+      ? [
+          {
+            id: 0,
+            image_path: machine.primary_image,
+          },
+        ]
+      : []
+
+  return list.flatMap((image, index) => {
     const url = getImageUrl(image.image_path)
+
     if (!url) return []
-    return [{ id: image.id, url, alt: image.alt_text || `${machine.name}, image ${i + 1}` }]
+
+    return [
+      {
+        id: image.id,
+        url,
+        alt: `${machine.name}, image ${index + 1}`,
+      },
+    ]
   })
 }
 

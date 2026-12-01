@@ -13,6 +13,9 @@ import {
   getAdminMachineById,
   getMachineCategories,
   updateMachine,
+  uploadMachineImages,
+  setPrimaryMachineImage,
+  deleteMachineImage,
 } from '../../../services/api/machines.api'
 import { getApiErrorMessage } from '../../../utils/getApiErrorMessage'
 
@@ -80,14 +83,55 @@ function EditMachineModelPage() {
     }
   }, [machineId, validId, reloadKey])
 
-  async function handleSubmit(data: MachinePayload) {
+  async function handleSetPrimaryImage(imageId: number) {
+    try {
+      const response = await setPrimaryMachineImage(machineId, imageId)
+      return response.images
+    } catch (error) {
+      throw new Error(
+        getApiErrorMessage(error, 'Failed to update primary image.'),
+      )
+    }
+  }
+
+  async function handleDeleteImage(imageId: number) {
+    try {
+      await deleteMachineImage(machineId, imageId)
+
+      const response = await getAdminMachineById(machineId)
+
+      return response.machine.images ?? []
+    } catch (error) {
+      throw new Error(
+        getApiErrorMessage(error, 'Failed to delete machine image.'),
+      )
+    }
+  }
+
+  async function handleSubmit(data: MachinePayload, files: File[]) {
     setIsSubmitting(true)
 
     try {
+      // First, save the machine details.
       await updateMachine(machineId, data)
-      navigate('/admin/machines')
+
+      // Then, upload any newly selected images.
+      if (files.length > 0) {
+        await uploadMachineImages(machineId, files)
+      }
+
+      navigate('/admin/machines', {
+        state: {
+          successMessage:
+            files.length > 0
+              ? 'Machine model and images updated successfully.'
+              : 'Machine model updated successfully.',
+        },
+      })
     } catch (error) {
-      throw new Error(getApiErrorMessage(error, 'Failed to update machine model.'))
+      throw new Error(
+        getApiErrorMessage(error, 'Failed to update machine model.'),
+      )
     } finally {
       setIsSubmitting(false)
     }
@@ -173,6 +217,8 @@ function EditMachineModelPage() {
             categories={categories}
             initialMachine={machine}
             onSubmit={handleSubmit}
+            onSetPrimaryImage={handleSetPrimaryImage}
+            onDeleteImage={handleDeleteImage}
             onCancel={() => navigate('/admin/machines')}
             isSubmitting={isSubmitting}
             submitLabel="Save changes"

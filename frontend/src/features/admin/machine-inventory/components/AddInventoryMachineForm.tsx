@@ -1,192 +1,165 @@
+import { useState, type FormEvent } from 'react'
+import { CheckCircle2, ChevronDown, PackagePlus } from 'lucide-react'
 
-import { useState, type FormEvent } from "react";
+import Button from '../../../../components/ui/Button'
+import Input from '../../../../components/ui/Input'
+import Select from '../../../../components/ui/Select'
+import { addInventoryMachine } from '../../../../services/api/inventory.api'
+import { getApiErrorMessage } from '../../../../utils/getApiErrorMessage'
 
-import { addInventoryMachine } from "../../../../services/api/inventory.api";
-
-import type { AdminMachine } from "../../../public/machine-catalog/types/machine.types";
+import type { AdminMachine } from '../../../public/machine-catalog/types/machine.types'
 
 interface Props {
-  machines: AdminMachine[];
-  onAdded: () => void;
+  machines: AdminMachine[]
+  onAdded: () => void
+  // Open when there is nothing in inventory yet, collapsed once there is stock
+  defaultOpen?: boolean
 }
 
-export default function AddInventoryMachineForm({
-  machines,
-  onAdded,
-}: Props) {
-  const [machineModelId, setMachineModelId] = useState("");
-  const [serialNumber, setSerialNumber] = useState("");
-  const [purchaseDate, setPurchaseDate] = useState("");
+export default function AddInventoryMachineForm({ machines, onAdded, defaultOpen = false }: Props) {
+  // Read once, so registering the first machine does not collapse the form
+  const [initiallyOpen] = useState(defaultOpen)
 
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
+  const [machineModelId, setMachineModelId] = useState('')
+  const [serialNumber, setSerialNumber] = useState('')
+  const [purchaseDate, setPurchaseDate] = useState('')
 
-  const activeMachines = machines.filter(
-    (machine) => machine.is_active === 1
-  );
+  const [submitting, setSubmitting] = useState(false)
+  const [error, setError] = useState('')
+  const [success, setSuccess] = useState('')
+
+  const activeMachines = machines.filter((machine) => machine.is_active === 1)
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+    event.preventDefault()
 
-    setError("");
-    setSuccess("");
+    setError('')
+    setSuccess('')
 
     if (!machineModelId) {
-      setError("Please select a machine model.");
-      return;
+      setError('Please select a machine model.')
+      return
     }
 
     if (!serialNumber.trim()) {
-      setError("Please enter the machine serial number.");
-      return;
+      setError('Please enter the machine serial number.')
+      return
     }
 
     try {
-      setSubmitting(true);
+      setSubmitting(true)
 
       await addInventoryMachine({
         machine_model_id: Number(machineModelId),
         serial_number: serialNumber.trim(),
         ...(purchaseDate ? { purchase_date: purchaseDate } : {}),
-      });
+      })
 
-      setSuccess("Machine registered successfully.");
+      setSuccess('Machine registered successfully.')
 
-      setMachineModelId("");
-      setSerialNumber("");
-      setPurchaseDate("");
+      setMachineModelId('')
+      setSerialNumber('')
+      setPurchaseDate('')
 
-      onAdded();
+      onAdded()
     } catch (err: unknown) {
-      const message =
-        typeof err === "object" &&
-        err !== null &&
-        "response" in err &&
-        typeof err.response === "object" &&
-        err.response !== null &&
-        "data" in err.response &&
-        typeof err.response.data === "object" &&
-        err.response.data !== null &&
-        "message" in err.response.data &&
-        typeof err.response.data.message === "string"
-          ? err.response.data.message
-          : "Unable to register machine. Please try again.";
-
-      setError(message);
+      setError(getApiErrorMessage(err, 'Unable to register machine. Please try again.'))
     } finally {
-      setSubmitting(false);
+      setSubmitting(false)
     }
   }
 
   return (
-    <div className="rounded-xl border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-900">
-      <div className="mb-5">
-        <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
-          Register Inventory Machine
-        </h2>
+    <details open={initiallyOpen} className="group rounded-xl border border-line bg-card shadow-sm">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-red [&::-webkit-details-marker]:hidden">
+        <span className="flex items-center gap-3">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-brand-red/10 text-accent">
+            <PackagePlus className="h-5 w-5" aria-hidden="true" />
+          </span>
+          <span>
+            <span className="block font-semibold text-fg">Register a machine</span>
+            <span className="block text-sm text-fg-muted">
+              Add an individual machine to your warehouse inventory.
+            </span>
+          </span>
+        </span>
 
-        <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-          Add an individual machine to your warehouse inventory.
-        </p>
-      </div>
+        <ChevronDown
+          className="h-5 w-5 shrink-0 text-fg-muted transition-transform group-open:rotate-180"
+          aria-hidden="true"
+        />
+      </summary>
 
-      {error && (
-        <div className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300">
-          {error}
-        </div>
-      )}
+      <div className="border-t border-line p-5 sm:p-6">
+        {error && (
+          <p
+            role="alert"
+            className="mb-5 rounded-lg border border-danger-line bg-danger-bg px-4 py-3 text-sm text-danger"
+          >
+            {error}
+          </p>
+        )}
 
-      {success && (
-        <div className="mb-4 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700 dark:border-green-900 dark:bg-green-950/40 dark:text-green-300">
-          {success}
-        </div>
-      )}
+        {success && (
+          <p
+            role="status"
+            className="mb-5 flex items-start gap-2 rounded-lg border border-success-line bg-success-bg px-4 py-3 text-sm text-success"
+          >
+            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            {success}
+          </p>
+        )}
 
-      <form onSubmit={handleSubmit}>
-        <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
-          <div>
-            <label
-              htmlFor="machine_model_id"
-              className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300"
-            >
-              Machine Model *
-            </label>
-
-            <select
-              id="machine_model_id"
+        <form onSubmit={handleSubmit} className="space-y-5">
+          <div className="grid gap-5 md:grid-cols-3">
+            <Select
+              label="Machine model"
               value={machineModelId}
               onChange={(event) => setMachineModelId(event.target.value)}
               disabled={submitting}
               required
-              className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none focus:border-red-500 focus:ring-2 focus:ring-red-100 disabled:opacity-60 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
-            >
-              <option value="">Select machine model</option>
+              placeholder="Select machine model"
+              options={activeMachines.map((machine) => ({
+                label: `${machine.name} (${machine.model_number})`,
+                value: String(machine.id),
+              }))}
+              hint={activeMachines.length === 0 ? 'No active machine models available.' : undefined}
+            />
 
-              {activeMachines.map((machine) => (
-                <option key={machine.id} value={machine.id}>
-                  {machine.name} ({machine.model_number})
-                </option>
-              ))}
-            </select>
-
-            {activeMachines.length === 0 && (
-              <p className="mt-1 text-xs text-amber-600 dark:text-amber-400">
-                No active machine models available.
-              </p>
-            )}
-          </div>
-
-          <div>
-            <label
-              htmlFor="serial_number"
-              className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300"
-            >
-              Serial Number *
-            </label>
-
-            <input
-              id="serial_number"
-              type="text"
+            <Input
+              label="Serial number"
               value={serialNumber}
               onChange={(event) => setSerialNumber(event.target.value)}
               placeholder="e.g. G24-VM-0001"
               maxLength={100}
               required
               disabled={submitting}
-              className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none focus:border-red-500 focus:ring-2 focus:ring-red-100 disabled:opacity-60 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+              className="font-mono"
             />
-          </div>
 
-          <div>
-            <label
-              htmlFor="purchase_date"
-              className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300"
-            >
-              Purchase Date
-            </label>
-
-            <input
-              id="purchase_date"
+            <Input
+              label="Purchase date"
               type="date"
               value={purchaseDate}
               onChange={(event) => setPurchaseDate(event.target.value)}
               disabled={submitting}
-              className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none focus:border-red-500 focus:ring-2 focus:ring-red-100 disabled:opacity-60 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+              hint="Optional"
             />
           </div>
-        </div>
 
-        <div className="mt-6 flex justify-end">
-          <button
-            type="submit"
-            disabled={submitting || activeMachines.length === 0}
-            className="rounded-lg bg-[#C31C2A] px-5 py-2.5 text-sm font-medium text-white transition hover:bg-[#A31C28] disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            {submitting ? "Registering..." : "Register Machine"}
-          </button>
-        </div>
-      </form>
-    </div>
-  );
+          <div className="flex justify-end">
+            <Button
+              type="submit"
+              loading={submitting}
+              loadingText="Registering..."
+              disabled={activeMachines.length === 0}
+            >
+              <PackagePlus className="h-4 w-4" aria-hidden="true" />
+              Register machine
+            </Button>
+          </div>
+        </form>
+      </div>
+    </details>
+  )
 }

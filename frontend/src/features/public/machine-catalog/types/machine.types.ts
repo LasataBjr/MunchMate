@@ -19,13 +19,8 @@ export interface MachineCategory {
   id: number;
   name: string;
   description: string | null;
+  is_active: number;
   created_at: string;
-}
-
-export interface MachinesResponse {
-  success: boolean;
-  count: number;
-  machines: Machine[];
 }
 
 export interface CategoriesResponse {
@@ -34,11 +29,30 @@ export interface CategoriesResponse {
   categories: MachineCategory[];
 }
 
-export interface MachineImage {
-  id: number
-  image_path: string
-  alt_text?: string | null
-  is_primary?: number | boolean
-  sort_order?: number
+export interface MachinesResponse {
+  success: boolean;
+  count: number;
+  machines: Machine[];
 }
 
+export interface MachineImage {
+  id: number
+  machine_model_id: number
+  image_path: string
+  is_primary: number | boolean
+  display_order: number
+}
+
+// Admin machine model includes additional management fields
+export interface AdminMachine extends Machine {
+  is_active: number;
+  created_at: string;
+  updated_at: string;
+}
+
+// Response returned by GET /machines/admin.
+export interface AdminMachinesResponse {
+  success: boolean;
+  count: number;
+  machines: AdminMachine[];
+}

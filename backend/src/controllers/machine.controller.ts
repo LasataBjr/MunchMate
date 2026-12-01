@@ -1,5 +1,9 @@
 
 import type { Request, Response } from "express";
+import { fileTypeFromFile } from "file-type";
+import { unlink } from "node:fs/promises";
+import path from "node:path";
+
 import {
   getMachineCategories,
   getAllMachineCategories,
@@ -13,6 +17,9 @@ import {
   createMachine,
   updateMachine,
   updateMachineStatus,
+  addMachineImages,
+  setPrimaryMachineImage,
+  deleteMachineImage,
 } from "../services/machine.service.js";
 
 import {
@@ -23,6 +30,8 @@ import {
   updateMachineCategorySchema,
   updateMachineCategoryStatusSchema,
 } from "../validators/machine.validator.js";
+
+import { machineUploadDirectory } from "../config/machine-image-upload.js";
 
 // Provides a list of all machine categories, including their details.
 export function getCategories(req: Request, res: Response) {
@@ -490,6 +499,206 @@ export function updateMachineStatusController(req: Request, res: Response) {
     return res.status(500).json({
       success: false,
       message: "Failed to update machine status",
+    });
+  }
+}
+
+const allowedImageTypes = new Set([
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+]);
+
+async function removeUploadedFiles(files: Express.Multer.File[]) {
+  await Promise.all(
+    files.map((file) =>
+      unlink(file.path).catch((error) => {
+        console.error("Failed to remove uploaded file:", error);
+      }),
+    ),
+  );
+}
+
+export async function uploadMachineImagesController(
+  req: Request,
+  res: Response,
+) {
+  const files = (req.files ?? []) as Express.Multer.File[];
+
+  try {
+    const machineId = Number(req.params.id);
+
+    if (!Number.isInteger(machineId) || machineId <= 0) {
+      await removeUploadedFiles(files);
+
+      return res.status(400).json({
+        success: false,
+        message: "Invalid machine ID",
+      });
+    }
+
+    if (files.length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: "Please select at least one image",
+      });
+    }
+
+    // Verify the actual file contents, not only the browser MIME type.
+    for (const file of files) {
+      const detectedType = await fileTypeFromFile(file.path);
+
+      if (
+        !detectedType ||
+        !allowedImageTypes.has(detectedType.mime) ||
+        detectedType.mime !== file.mimetype
+      ) {
+        await removeUploadedFiles(files);
+
+        return res.status(400).json({
+          success: false,
+          message: "One or more files are not valid JPEG, PNG or WebP images",
+        });
+      }
+    }
+
+    const imagePaths = files.map(
+      (file) => `/uploads/machines/${file.filename}`,
+    );
+
+    const images = addMachineImages(machineId, imagePaths);
+
+    return res.status(201).json({
+      success: true,
+      message: "Machine images uploaded successfully",
+      images,
+    });
+  } catch (error) {
+    await removeUploadedFiles(files);
+
+    if (error instanceof Error && error.message === "MACHINE_NOT_FOUND") {
+      return res.status(404).json({
+        success: false,
+        message: "Machine not found",
+      });
+    }
+
+    if (
+      error instanceof Error &&
+      error.message === "MAX_MACHINE_IMAGES_EXCEEDED"
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "A machine can have a maximum of 8 images",
+      });
+    }
+
+    console.error("Upload machine images error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to upload machine images",
+    });
+  }
+}
+
+export function setPrimaryMachineImageController(
+  req: Request,
+  res: Response,
+) {
+  try {
+    const machineId = Number(req.params.id);
+    const imageId = Number(req.params.imageId);
+
+    if (
+      !Number.isInteger(machineId) || machineId <= 0 ||
+      !Number.isInteger(imageId) || imageId <= 0
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid machine or image ID",
+      });
+    }
+
+    const images = setPrimaryMachineImage(machineId, imageId);
+
+    return res.status(200).json({
+      success: true,
+      message: "Primary image updated successfully",
+      images,
+    });
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      error.message === "MACHINE_IMAGE_NOT_FOUND"
+    ) {
+      return res.status(404).json({
+        success: false,
+        message: "Machine image not found",
+      });
+    }
+
+    console.error("Set primary machine image error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to update primary image",
+    });
+  }
+}
+
+export async function deleteMachineImageController(
+  req: Request,
+  res: Response,
+) {
+  try {
+    const machineId = Number(req.params.id);
+    const imageId = Number(req.params.imageId);
+
+    if (
+      !Number.isInteger(machineId) || machineId <= 0 ||
+      !Number.isInteger(imageId) || imageId <= 0
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid machine or image ID",
+      });
+    }
+
+    // Delete the database record first.
+    const imagePath = deleteMachineImage(machineId, imageId);
+
+    // Then remove the corresponding physical file.
+    const filename = path.basename(imagePath);
+    const absolutePath = path.join(machineUploadDirectory, filename);
+
+    try {
+      await unlink(absolutePath);
+    } catch (error) {
+      // A missing file should not undo a successful database deletion.
+      console.error("Failed to remove deleted machine image file:", error);
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Machine image deleted successfully",
+    });
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      error.message === "MACHINE_IMAGE_NOT_FOUND"
+    ) {
+      return res.status(404).json({
+        success: false,
+        message: "Machine image not found",
+      });
+    }
+
+    console.error("Delete machine image error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to delete machine image",
     });
   }
 }
