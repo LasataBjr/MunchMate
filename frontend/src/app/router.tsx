@@ -30,6 +30,7 @@ import MyDeliveriesPage from '../features/customer/deliveries/MyDeliveriesPage';
 import DeliveryDetailsPage from '../features/customer/deliveries/DeliveryDetailsPage'
 
 //Admin Portal
+import AdminDashboardPage from "../features/admin/dashboard/AdminDashboardPage";
 import MachineModelsPage from "../features/admin/machine-models/MachineModelsPage";
 import CreateMachineModelPage from "../features/admin/machine-models/CreateMachineModelPage";
 import EditMachineModelPage from "../features/admin/machine-models/EditMachineModelPage";
@@ -111,7 +112,7 @@ export const router = createBrowserRouter([
       path: "/admin",
       element: <AdminLayout />,
         children: [
-          { index: true, element: <PlaceholderPage title="Admin Dashboard" /> },
+          { index: true, element: <AdminDashboardPage /> },
           
           { path: "machines", element: <MachineModelsPage /> },
           { path: "machines/new", element: <CreateMachineModelPage /> },
