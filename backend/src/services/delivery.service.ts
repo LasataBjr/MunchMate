@@ -822,3 +822,31 @@ export function updateDeliverySchedule(
 
   return transaction();
 }
+
+export function getAvailableDeliveryReservations(orderId: number) {
+  return db.prepare(`
+    SELECT
+      ir.id AS reservation_id,
+      mi.id AS machine_inventory_id,
+      mi.serial_number,
+      mi.machine_model_id,
+      mm.name AS machine_model_name,
+      w.name AS warehouse_name
+    FROM inventory_reservations ir
+    JOIN machine_inventory mi
+      ON mi.id = ir.machine_inventory_id
+    JOIN machine_models mm
+      ON mm.id = mi.machine_model_id
+    JOIN warehouses w
+      ON w.id = mi.warehouse_id
+    WHERE ir.order_id = ?
+      AND ir.status = 'active'
+      AND mi.status = 'reserved'
+      AND NOT EXISTS (
+        SELECT 1
+        FROM delivery_items di
+        WHERE di.reservation_id = ir.id
+      )
+    ORDER BY ir.id ASC
+  `).all(orderId);
+}

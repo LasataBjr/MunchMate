@@ -120,6 +120,7 @@ export interface Machine {
   price_npr: number;
   currency: string;
   primary_image: string | null;
+  images?: MachineImage[];
 }
 
 // INNER JOIN: Every machine must have a valid category.
@@ -185,7 +186,7 @@ export function getAllMachines(): AdminMachine[] {
 
 // Retrieves a specific machine model for admin editing, including inactive models.
 export function getAdminMachineById(id: number): AdminMachine | undefined {
-  return db.prepare(`
+  const machine = db.prepare(`
     SELECT
       m.id,
       m.category_id,
@@ -209,11 +210,18 @@ export function getAdminMachineById(id: number): AdminMachine | undefined {
       AND mi.is_primary = 1
     WHERE m.id = ?
   `).get(id) as AdminMachine | undefined;
+
+  if (!machine) return undefined;
+
+  return {
+    ...machine,
+    images: getMachineImages(id),
+  };
 }
 
 // Provides details of a specific machine by its ID, including its associated category information.
 export function getMachineById(id: number): Machine | undefined {
-  return db.prepare(`
+  const machine = db.prepare(`
     SELECT
       m.id,
       m.category_id,
@@ -235,6 +243,13 @@ export function getMachineById(id: number): Machine | undefined {
     WHERE m.id = ?
       AND m.is_active = 1
   `).get(id) as Machine | undefined;
+
+  if (!machine) return undefined;
+
+  return {
+    ...machine,
+    images: getMachineImages(id),
+  };
 }
 
 // Creates a new machine entry in the database and returns the newly created machine's details
@@ -408,4 +423,159 @@ export function updateMachineStatus(id: number, isActive: boolean) {
       ON m.category_id = c.id
     WHERE m.id = ?
   `).get(id);
+}
+
+
+export interface MachineImage {
+  id: number;
+  machine_model_id: number;
+  image_path: string;
+  is_primary: number;
+  display_order: number;
+}
+
+export function getMachineImages(machineId: number): MachineImage[] {
+  return db.prepare(`
+    SELECT
+      id,
+      machine_model_id,
+      image_path,
+      is_primary,
+      display_order
+    FROM machine_images
+    WHERE machine_model_id = ?
+    ORDER BY display_order ASC, id ASC
+  `).all(machineId) as MachineImage[];
+}
+
+export function addMachineImages(
+  machineId: number,
+  imagePaths: string[],
+): MachineImage[] {
+  const transaction = db.transaction(() => {
+    const machine = db.prepare(`
+      SELECT id
+      FROM machine_models
+      WHERE id = ?
+    `).get(machineId);
+
+    if (!machine) {
+      throw new Error("MACHINE_NOT_FOUND");
+    }
+
+    const currentCount = db.prepare(`
+      SELECT COUNT(*) AS count
+      FROM machine_images
+      WHERE machine_model_id = ?
+    `).get(machineId) as { count: number };
+
+    if (currentCount.count + imagePaths.length > 8) {
+      throw new Error("MAX_MACHINE_IMAGES_EXCEEDED");
+    }
+
+    const insertImage = db.prepare(`
+      INSERT INTO machine_images (
+        machine_model_id,
+        image_path,
+        is_primary,
+        display_order
+      )
+      VALUES (?, ?, ?, ?)
+    `);
+
+    imagePaths.forEach((imagePath, index) => {
+      const isFirstImage = currentCount.count === 0 && index === 0;
+
+      insertImage.run(
+        machineId,
+        imagePath,
+        isFirstImage ? 1 : 0,
+        currentCount.count + index,
+      );
+    });
+  });
+
+  transaction();
+
+  return getMachineImages(machineId);
+}
+
+export function setPrimaryMachineImage(
+  machineId: number,
+  imageId: number,
+): MachineImage[] {
+  const transaction = db.transaction(() => {
+    const image = db.prepare(`
+      SELECT id
+      FROM machine_images
+      WHERE id = ? AND machine_model_id = ?
+    `).get(imageId, machineId);
+
+    if (!image) {
+      throw new Error("MACHINE_IMAGE_NOT_FOUND");
+    }
+
+    // Clear the previous primary image first.
+    db.prepare(`
+      UPDATE machine_images
+      SET is_primary = 0
+      WHERE machine_model_id = ?
+    `).run(machineId);
+
+    db.prepare(`
+      UPDATE machine_images
+      SET is_primary = 1
+      WHERE id = ? AND machine_model_id = ?
+    `).run(imageId, machineId);
+  });
+
+  transaction();
+
+  return getMachineImages(machineId);
+}
+
+export function deleteMachineImage(
+  machineId: number,
+  imageId: number,
+): string {
+  const transaction = db.transaction(() => {
+    const image = db.prepare(`
+      SELECT id, image_path, is_primary
+      FROM machine_images
+      WHERE id = ? AND machine_model_id = ?
+    `).get(machineId, imageId) as
+      | { id: number; image_path: string; is_primary: number }
+      | undefined;
+
+    if (!image) {
+      throw new Error("MACHINE_IMAGE_NOT_FOUND");
+    }
+
+    db.prepare(`
+      DELETE FROM machine_images
+      WHERE id = ? AND machine_model_id = ?
+    `).run(imageId, machineId);
+
+    if (image.is_primary === 1) {
+      const nextImage = db.prepare(`
+        SELECT id
+        FROM machine_images
+        WHERE machine_model_id = ?
+        ORDER BY display_order ASC, id ASC
+        LIMIT 1
+      `).get(machineId) as { id: number } | undefined;
+
+      if (nextImage) {
+        db.prepare(`
+          UPDATE machine_images
+          SET is_primary = 1
+          WHERE id = ?
+        `).run(nextImage.id);
+      }
+    }
+
+    return image.image_path;
+  });
+
+  return transaction();
 }

@@ -11,6 +11,7 @@ import {
   updateDeliveryScheduleController,
   getMyDeliveriesController,
   getMyDeliveryByIdController,
+  getAvailableDeliveryReservationsController,
 } from "../controllers/delivery.controller.js";
 
 import { requireAuth } from "../middleware/auth.middleware.js";
@@ -37,5 +38,12 @@ router.get("/", requireAuth, requireRole("Admin"), getDeliveriesController);
 router.get("/:id", requireAuth, requireRole("Admin"), getDeliveryByIdController);
 
 router.patch("/:id/schedule", requireAuth, requireRole("Admin"), updateDeliveryScheduleController);
+
+router.get(
+  "/orders/:orderId/available-reservations",
+  requireAuth,
+  requireRole("Admin"),
+  getAvailableDeliveryReservationsController
+);
 
 export default router;

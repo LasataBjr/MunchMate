@@ -10,6 +10,7 @@ import {
   updateDeliverySchedule,
   getMyDeliveries,
   getMyDeliveryById,
+  getAvailableDeliveryReservations,
 } from "../services/delivery.service.js";
 
 import {
@@ -326,4 +327,25 @@ export function updateDeliveryScheduleController(req: Request, res: Response) {
       message: "Failed to update delivery schedule",
     });
   }
+}
+
+export function getAvailableDeliveryReservationsController(
+  req: Request,
+  res: Response
+) {
+  const orderId = Number(req.params.orderId);
+
+  if (!Number.isSafeInteger(orderId) || orderId <= 0) {
+    return res.status(400).json({
+      success: false,
+      message: "Invalid order ID.",
+    });
+  }
+
+  const reservations = getAvailableDeliveryReservations(orderId);
+
+  return res.json({
+    success: true,
+    reservations,
+  });
 }
