@@ -1,120 +1,149 @@
+import { useEffect, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { AlertTriangle, ArrowLeft } from 'lucide-react'
 
-import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { ArrowLeft } from "lucide-react";
+import ErrorMessage from '../../../components/ui/ErrorMessage'
+import Skeleton from '../../../components/ui/Skeleton'
+import { useDelayedVisible } from '../../../hooks/useDelayedVisible'
+import { getAdminEnquiries } from '../../../services/api/enquiries.api'
+import { getAdminMachines } from '../../../services/api/machines.api'
+import { createAdminQuotation } from '../../../services/api/quotations.api'
+import { getApiErrorMessage } from '../../../utils/getApiErrorMessage'
 
-import { getAdminEnquiries } from "../../../services/api/enquiries.api";
-import { getAdminMachines } from "../../../services/api/machines.api";
-import { createAdminQuotation } from "../../../services/api/quotations.api";
-
-import QuotationForm from "./components/QuotationForm";
+import QuotationForm from './components/QuotationForm'
 
 import type {
   CreateQuotationInput,
   QuotationEnquiryOption,
   QuotationMachineOption,
-} from "./types/quotation.types";
+} from './types/quotation.types'
 
 export default function CreateQuotationPage() {
-  const navigate = useNavigate();
+  const navigate = useNavigate()
 
-  const [enquiries, setEnquiries] = useState<QuotationEnquiryOption[]>([]);
-  const [machines, setMachines] = useState<QuotationMachineOption[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState("");
+  const [enquiries, setEnquiries] = useState<QuotationEnquiryOption[]>([])
+  const [machines, setMachines] = useState<QuotationMachineOption[]>([])
+  const [loading, setLoading] = useState(true)
+  const [submitting, setSubmitting] = useState(false)
+  const [error, setError] = useState('')
+  const [reloadKey, setReloadKey] = useState(0)
+
+  const showSkeleton = useDelayedVisible(loading)
 
   useEffect(() => {
+    let cancelled = false
+
     async function loadOptions() {
       try {
+        setLoading(true)
+        setError('')
+
         const [enquiryResponse, machineResponse] = await Promise.all([
           getAdminEnquiries(),
           getAdminMachines(),
-        ]);
+        ])
+
+        if (cancelled) return
 
         // These fields should match your existing admin API response types.
-        const enquiryOptions =
-          enquiryResponse.enquiries as unknown as QuotationEnquiryOption[];
-
-        const machineOptions =
-          machineResponse.machines as unknown as QuotationMachineOption[];
+        const enquiryOptions = enquiryResponse.enquiries as unknown as QuotationEnquiryOption[]
+        const machineOptions = machineResponse.machines as unknown as QuotationMachineOption[]
 
         setEnquiries(
-          enquiryOptions.filter((enquiry) =>
-            ["new", "reviewing", "quoted"].includes(enquiry.status)
-          )
-        );
-
-        setMachines(
-          machineOptions.filter((machine) => machine.is_active === 1)
-        );
+          enquiryOptions.filter((enquiry) => ['new', 'reviewing', 'quoted'].includes(enquiry.status))
+        )
+        setMachines(machineOptions.filter((machine) => machine.is_active === 1))
       } catch {
-        setError("Unable to load enquiries and machine models.");
+        if (!cancelled) setError('Unable to load enquiries and machine models.')
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false)
       }
     }
 
-    void loadOptions();
-  }, []);
+    void loadOptions()
+    return () => {
+      cancelled = true
+    }
+  }, [reloadKey])
 
   async function handleCreate(input: CreateQuotationInput) {
-    setSubmitting(true);
-    setError("");
+    setSubmitting(true)
 
     try {
-      const response = await createAdminQuotation(input);
-      navigate(`/admin/quotations/${response.quotation.id}`);
+      const response = await createAdminQuotation(input)
+      navigate(`/admin/quotations/${response.quotation.id}`)
     } catch (err) {
-      setError("Could not create the quotation. Check the enquiry and machine selections.");
-      throw err;
+      throw new Error(
+        getApiErrorMessage(err, 'Could not create the quotation. Check the enquiry and machine selections.')
+      )
     } finally {
-      setSubmitting(false);
+      setSubmitting(false)
     }
   }
 
-  if (loading) {
-    return <p className="p-6 text-gray-500">Loading quotation form...</p>;
-  }
-
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
+    <div>
       <Link
         to="/admin/quotations"
-        className="inline-flex items-center gap-2 text-sm text-gray-500 hover:text-gray-900 dark:hover:text-white"
+        className="inline-flex items-center gap-2 text-sm font-medium text-fg-muted transition-colors hover:text-accent"
       >
-        <ArrowLeft size={16} /> Back to quotations
+        <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+        Quotations
       </Link>
 
-      <div>
-        <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
-          Create quotation
-        </h1>
-        <p className="mt-1 text-sm text-gray-500">
-          Prepare a draft quotation for a customer enquiry.
-        </p>
+      <div className="mt-4">
+        <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">Create quotation</h1>
+        <p className="mt-1 text-sm text-fg-muted">Prepare a draft quotation for a customer enquiry.</p>
       </div>
 
-      {error && (
-        <div className="rounded-lg bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">
-          {error}
-        </div>
-      )}
+      <div className="mt-8">
+        {loading && (
+          <div role="status" aria-label="Loading quotation form" className="min-h-[32rem]">
+            {showSkeleton && (
+              <div className="grid gap-6 lg:grid-cols-3">
+                <div className="space-y-6 lg:col-span-2">
+                  <Skeleton className="h-32 rounded-xl" />
+                  <Skeleton className="h-72 rounded-xl" />
+                </div>
+                <Skeleton className="h-96 rounded-xl" />
+              </div>
+            )}
+          </div>
+        )}
 
-      {machines.length === 0 && (
-        <div className="rounded-lg bg-orange-50 p-3 text-sm text-orange-800 dark:bg-orange-950 dark:text-orange-200">
-          There are no active machine models available. Activate or create a machine before preparing a quotation.
-        </div>
-      )}
+        {!loading && error && (
+          <ErrorMessage
+            title="Unable to load the form"
+            message={error}
+            onRetry={() => setReloadKey((key) => key + 1)}
+          />
+        )}
 
-      <div className="rounded-xl border border-gray-200 bg-white p-5 dark:border-gray-700 dark:bg-gray-900 sm:p-6">
-        <QuotationForm
-          enquiries={enquiries}
-          machines={machines}
-          submitting={submitting}
-          onSubmit={handleCreate}
-        />
+        {!loading && !error && (
+          <>
+            {machines.length === 0 && (
+              <div
+                role="status"
+                className="mb-6 flex items-start gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200"
+              >
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                <p>
+                  There are no active machine models available. Activate or create a machine before
+                  preparing a quotation.
+                </p>
+              </div>
+            )}
+
+            <QuotationForm
+              enquiries={enquiries}
+              machines={machines}
+              submitting={submitting}
+              onSubmit={handleCreate}
+              onCancel={() => navigate('/admin/quotations')}
+            />
+          </>
+        )}
       </div>
     </div>
-  );
+  )
 }

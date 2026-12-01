@@ -1,79 +1,96 @@
+import { useEffect, useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { isAxiosError } from 'axios'
+import { ArrowLeft, FileText, Lock } from 'lucide-react'
 
-import { useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft } from "lucide-react";
+import { buttonStyles } from '../../../components/ui/Button'
+import EmptyState from '../../../components/ui/EmptyState'
+import ErrorMessage from '../../../components/ui/ErrorMessage'
+import Skeleton from '../../../components/ui/Skeleton'
+import { useDelayedVisible } from '../../../hooks/useDelayedVisible'
+import { getAdminMachines } from '../../../services/api/machines.api'
+import { getAdminQuotationById, updateAdminQuotation } from '../../../services/api/quotations.api'
+import { getApiErrorMessage } from '../../../utils/getApiErrorMessage'
 
-import {
-  getAdminQuotationById,
-  updateAdminQuotation,
-} from "../../../services/api/quotations.api";
-
-import { getAdminMachines } from "../../../services/api/machines.api";
-
-import QuotationForm from "./components/QuotationForm";
+import QuotationForm from './components/QuotationForm'
+import QuotationStatusBadge from './components/QuotationStatusBadge'
 
 import type {
   AdminQuotation,
   CreateQuotationInput,
   QuotationMachineOption,
-} from "./types/quotation.types";
+} from './types/quotation.types'
 
 export default function EditQuotationPage() {
-  const { id } = useParams();
-  const navigate = useNavigate();
+  const { id } = useParams()
+  const navigate = useNavigate()
 
-  const [quotation, setQuotation] = useState<AdminQuotation | null>(null);
-  const [machines, setMachines] = useState<QuotationMachineOption[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState("");
+  const quotationId = Number(id)
+  const validId = Boolean(id) && Number.isInteger(quotationId) && quotationId > 0
+
+  const [quotation, setQuotation] = useState<AdminQuotation | null>(null)
+  const [machines, setMachines] = useState<QuotationMachineOption[]>([])
+  const [loading, setLoading] = useState(validId)
+  const [submitting, setSubmitting] = useState(false)
+  const [error, setError] = useState('')
+  const [notFound, setNotFound] = useState(false)
+  const [reloadKey, setReloadKey] = useState(0)
+
+  const showSkeleton = useDelayedVisible(loading)
 
   useEffect(() => {
+    if (!validId) return
+
+    let cancelled = false
+
     async function loadData() {
-      if (!id || !Number.isInteger(Number(id)) || Number(id) <= 0) {
-        setError("Invalid quotation ID.");
-        setLoading(false);
-        return;
-      }
-
       try {
+        setLoading(true)
+        setError('')
+        setNotFound(false)
+
         const [quotationResponse, machineResponse] = await Promise.all([
-          getAdminQuotationById(Number(id)),
+          getAdminQuotationById(quotationId),
           getAdminMachines(),
-        ]);
+        ])
 
-        setQuotation(quotationResponse.quotation);
+        if (cancelled) return
 
-        const machineOptions =
-          machineResponse.machines as unknown as QuotationMachineOption[];
+        setQuotation(quotationResponse.quotation)
+
+        const machineOptions = machineResponse.machines as unknown as QuotationMachineOption[]
 
         // Include inactive models already used in this draft so existing
         // quotation items remain visible while editing.
-        const currentItems = quotationResponse.quotation.items ?? [];
-        const usedMachineIds = new Set(
-          currentItems.map((item) => item.machine_model_id)
-        );
+        const currentItems = quotationResponse.quotation.items ?? []
+        const usedMachineIds = new Set(currentItems.map((item) => item.machine_model_id))
 
         setMachines(
-          machineOptions.filter(
-            (machine) => machine.is_active === 1 || usedMachineIds.has(machine.id)
-          )
-        );
-      } catch {
-        setError("Unable to load the quotation.");
+          machineOptions.filter((machine) => machine.is_active === 1 || usedMachineIds.has(machine.id))
+        )
+      } catch (err) {
+        if (cancelled) return
+
+        if (isAxiosError(err) && err.response?.status === 404) {
+          setNotFound(true)
+        } else {
+          setError('Unable to load the quotation.')
+        }
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false)
       }
     }
 
-    void loadData();
-  }, [id]);
+    void loadData()
+    return () => {
+      cancelled = true
+    }
+  }, [quotationId, validId, reloadKey])
 
   async function handleUpdate(input: CreateQuotationInput) {
-    if (!quotation) return;
+    if (!quotation) return
 
-    setSubmitting(true);
-    setError("");
+    setSubmitting(true)
 
     try {
       await updateAdminQuotation(quotation.id, {
@@ -82,83 +99,121 @@ export default function EditQuotationPage() {
         tax_amount_paisa: input.tax_amount_paisa,
         valid_until: input.valid_until,
         terms: input.terms,
-      });
+      })
 
-      navigate(`/admin/quotations/${quotation.id}`);
+      navigate(`/admin/quotations/${quotation.id}`)
     } catch (err) {
-      setError("Could not update the quotation. It may no longer be editable.");
-      throw err;
+      throw new Error(
+        getApiErrorMessage(err, 'Could not update the quotation. It may no longer be editable.')
+      )
     } finally {
-      setSubmitting(false);
+      setSubmitting(false)
     }
   }
 
+  const backLink = (
+    <Link
+      to={quotation ? `/admin/quotations/${quotation.id}` : '/admin/quotations'}
+      className="inline-flex items-center gap-2 text-sm font-medium text-fg-muted transition-colors hover:text-accent"
+    >
+      <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+      {quotation ? 'Back to quotation' : 'Quotations'}
+    </Link>
+  )
+
+  if (!validId || notFound) {
+    return (
+      <div>
+        {backLink}
+        <EmptyState
+          as="h2"
+          className="mt-6"
+          icon={<FileText className="h-7 w-7" aria-hidden="true" />}
+          title="Quotation not found"
+          message="This quotation does not exist or has been removed."
+          action={
+            <Link to="/admin/quotations" className={buttonStyles()}>
+              Back to quotations
+            </Link>
+          }
+        />
+      </div>
+    )
+  }
+
   if (loading) {
-    return <p className="p-6 text-gray-500">Loading quotation...</p>;
+    return (
+      <div role="status" aria-label="Loading quotation" className="min-h-[32rem]">
+        {backLink}
+        {showSkeleton && (
+          <div className="mt-8 grid gap-6 lg:grid-cols-3">
+            <div className="space-y-6 lg:col-span-2">
+              <Skeleton className="h-72 rounded-xl" />
+              <Skeleton className="h-48 rounded-xl" />
+            </div>
+            <Skeleton className="h-96 rounded-xl" />
+          </div>
+        )}
+      </div>
+    )
   }
 
   if (error || !quotation) {
     return (
-      <div className="space-y-4">
-        <p className="text-red-600">{error || "Quotation not found."}</p>
-        <Link to="/admin/quotations" className="text-sm underline">
-          Back to quotations
-        </Link>
+      <div>
+        {backLink}
+        <ErrorMessage
+          className="mt-6"
+          title="Unable to load quotation"
+          message={error || 'Quotation not found.'}
+          onRetry={() => setReloadKey((key) => key + 1)}
+        />
       </div>
-    );
+    )
   }
 
-  if (quotation.status !== "draft") {
+  if (quotation.status !== 'draft') {
     return (
-      <div className="space-y-4">
-        <h1 className="text-xl font-bold">Quotation cannot be edited</h1>
-        <p className="text-sm text-gray-500">
-          Only draft quotations can be edited. To make changes to a sent quotation,
-          create a new version instead.
-        </p>
-        <Link
-          to={`/admin/quotations/${quotation.id}`}
-          className="text-sm font-medium text-[#C31C2A] underline"
-        >
-          Return to quotation
-        </Link>
+      <div>
+        {backLink}
+        <EmptyState
+          as="h2"
+          className="mt-6"
+          icon={<Lock className="h-7 w-7" aria-hidden="true" />}
+          title="This quotation cannot be edited"
+          message="Only draft quotations can be edited. To make changes to a sent quotation, create a new version instead."
+          action={
+            <Link to={`/admin/quotations/${quotation.id}`} className={buttonStyles()}>
+              Return to quotation
+            </Link>
+          }
+        />
       </div>
-    );
+    )
   }
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
-      <Link
-        to={`/admin/quotations/${quotation.id}`}
-        className="inline-flex items-center gap-2 text-sm text-gray-500 hover:text-gray-900 dark:hover:text-white"
-      >
-        <ArrowLeft size={16} /> Back to quotation
-      </Link>
+    <div>
+      {backLink}
 
-      <div>
-        <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
-          Edit quotation
-        </h1>
-        <p className="mt-1 text-sm text-gray-500">
-          {quotation.quotation_number} · Draft
-        </p>
+      <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">Edit quotation</h1>
+          <p className="mt-1 font-mono text-sm text-fg-muted">{quotation.quotation_number}</p>
+        </div>
+        <QuotationStatusBadge status={quotation.status} />
       </div>
 
-      {error && (
-        <div className="rounded-lg bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">
-          {error}
-        </div>
-      )}
-
-      <div className="rounded-xl border border-gray-200 bg-white p-5 dark:border-gray-700 dark:bg-gray-900 sm:p-6">
+      <div className="mt-8">
         <QuotationForm
           quotation={quotation}
           enquiries={[]}
           machines={machines}
           submitting={submitting}
           onSubmit={handleUpdate}
+          onCancel={() => navigate(`/admin/quotations/${quotation.id}`)}
         />
       </div>
     </div>
-  );
+  )
 }

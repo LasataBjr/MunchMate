@@ -1,34 +1,33 @@
+import { useEffect, useMemo, useState } from 'react'
+import { PackageOpen, Plus, Trash2 } from 'lucide-react'
 
-import { useEffect, useMemo, useState } from "react";
-import { Plus, Trash2 } from "lucide-react";
+import Button from '../../../../components/ui/Button'
+import Input from '../../../../components/ui/Input'
+import Select from '../../../../components/ui/Select'
+import Textarea from '../../../../components/ui/Textarea'
+import { formatPaisa } from '../../../../utils/quotationFormatters'
 
 import type {
   AdminQuotation,
   CreateQuotationInput,
   QuotationEnquiryOption,
   QuotationMachineOption,
-} from "../types/quotation.types";
+} from '../types/quotation.types'
 
 interface Props {
-  enquiries: QuotationEnquiryOption[];
-  machines: QuotationMachineOption[];
-  quotation?: AdminQuotation;
-  submitting: boolean;
-  onSubmit: (input: CreateQuotationInput) => Promise<void>;
+  enquiries: QuotationEnquiryOption[]
+  machines: QuotationMachineOption[]
+  quotation?: AdminQuotation
+  submitting: boolean
+  onSubmit: (input: CreateQuotationInput) => Promise<void>
+  onCancel?: () => void
 }
 
 interface FormItem {
-  machine_model_id: number;
-  quantity: number;
-  description: string;
-  unit_price_paisa: number;
-}
-
-function formatNpr(paisa: number) {
-  return `NPR ${(paisa / 100).toLocaleString("en-NP", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })}`;
+  machine_model_id: number
+  quantity: number
+  description: string
+  unit_price_paisa: number
 }
 
 export default function QuotationForm({
@@ -37,22 +36,15 @@ export default function QuotationForm({
   quotation,
   submitting,
   onSubmit,
+  onCancel,
 }: Props) {
-  const [enquiryId, setEnquiryId] = useState(
-    quotation?.enquiry_id.toString() ?? ""
-  );
-  const [items, setItems] = useState<FormItem[]>([]);
-  const [discount, setDiscount] = useState(
-    quotation ? String(quotation.discount_paisa / 100) : "0"
-  );
-  const [tax, setTax] = useState(
-    quotation ? String(quotation.tax_amount_paisa / 100) : "0"
-  );
-  const [validUntil, setValidUntil] = useState(
-    quotation?.valid_until ?? ""
-  );
-  const [terms, setTerms] = useState(quotation?.terms ?? "");
-  const [error, setError] = useState("");
+  const [enquiryId, setEnquiryId] = useState(quotation?.enquiry_id.toString() ?? '')
+  const [items, setItems] = useState<FormItem[]>([])
+  const [discount, setDiscount] = useState(quotation ? String(quotation.discount_paisa / 100) : '0')
+  const [tax, setTax] = useState(quotation ? String(quotation.tax_amount_paisa / 100) : '0')
+  const [validUntil, setValidUntil] = useState((quotation?.valid_until ?? '').slice(0, 10))
+  const [terms, setTerms] = useState(quotation?.terms ?? '')
+  const [error, setError] = useState('')
 
   useEffect(() => {
     if (quotation?.items) {
@@ -63,26 +55,24 @@ export default function QuotationForm({
           description: item.description,
           unit_price_paisa: item.unit_price_paisa,
         }))
-      );
+      )
     }
-  }, [quotation]);
+  }, [quotation])
 
   const subtotal = useMemo(
-    () =>
-      items.reduce(
-        (sum, item) => sum + item.quantity * item.unit_price_paisa,
-        0
-      ),
+    () => items.reduce((sum, item) => sum + item.quantity * item.unit_price_paisa, 0),
     [items]
-  );
+  )
 
-  const discountPaisa = Math.round(Number(discount || 0) * 100);
-  const taxPaisa = Math.round(Number(tax || 0) * 100);
-  const total = subtotal - discountPaisa + taxPaisa;
+  const discountPaisa = Math.round(Number(discount || 0) * 100)
+  const taxPaisa = Math.round(Number(tax || 0) * 100)
+  const total = subtotal - discountPaisa + taxPaisa
+
+  const discountTooHigh = items.length > 0 && discountPaisa > subtotal
 
   function addItem() {
-    const firstMachine = machines[0];
-    if (!firstMachine) return;
+    const firstMachine = machines[0]
+    if (!firstMachine) return
 
     setItems((current) => [
       ...current,
@@ -92,40 +82,38 @@ export default function QuotationForm({
         description: `${firstMachine.name} (${firstMachine.model_number})`,
         unit_price_paisa: firstMachine.base_price_paisa,
       },
-    ]);
+    ])
   }
 
   function updateItem(index: number, changes: Partial<FormItem>) {
     setItems((current) =>
-      current.map((item, itemIndex) =>
-        itemIndex === index ? { ...item, ...changes } : item
-      )
-    );
+      current.map((item, itemIndex) => (itemIndex === index ? { ...item, ...changes } : item))
+    )
   }
 
   function changeMachine(index: number, machineId: number) {
-    const machine = machines.find((item) => item.id === machineId);
-    if (!machine) return;
+    const machine = machines.find((item) => item.id === machineId)
+    if (!machine) return
 
     updateItem(index, {
       machine_model_id: machine.id,
       description: `${machine.name} (${machine.model_number})`,
       unit_price_paisa: machine.base_price_paisa,
-    });
+    })
   }
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setError("");
+    event.preventDefault()
+    setError('')
 
     if (!quotation && !enquiryId) {
-      setError("Please select an enquiry.");
-      return;
+      setError('Please select an enquiry.')
+      return
     }
 
     if (items.length === 0) {
-      setError("Add at least one machine to the quotation.");
-      return;
+      setError('Add at least one machine to the quotation.')
+      return
     }
 
     if (
@@ -137,8 +125,8 @@ export default function QuotationForm({
           item.unit_price_paisa < 0
       )
     ) {
-      setError("Check the quantities and prices. They must be valid numbers.");
-      return;
+      setError('Check the quantities and prices. They must be valid numbers.')
+      return
     }
 
     if (
@@ -150,8 +138,8 @@ export default function QuotationForm({
       !Number.isSafeInteger(total) ||
       total < 0
     ) {
-      setError("Please check the discount, tax and quotation total.");
-      return;
+      setError('Please check the discount, tax and quotation total.')
+      return
     }
 
     const input: CreateQuotationInput = {
@@ -166,234 +154,286 @@ export default function QuotationForm({
       tax_amount_paisa: taxPaisa,
       valid_until: validUntil || null,
       terms: terms.trim() || null,
-    };
+    }
 
     try {
-      await onSubmit(input);
-    } catch {
-      setError("The quotation could not be saved. Please try again.");
+      await onSubmit(input)
+    } catch (err) {
+      setError(
+        err instanceof Error && err.message
+          ? err.message
+          : 'The quotation could not be saved. Please try again.'
+      )
     }
   }
 
+  const machineOptions = machines.map((machine) => ({
+    label: `${machine.name} (${machine.model_number})`,
+    value: String(machine.id),
+  }))
+
   return (
-    <form onSubmit={handleSubmit} className="space-y-6">
-      {error && (
-        <div className="rounded-lg bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">
-          {error}
-        </div>
-      )}
+    <form onSubmit={handleSubmit}>
+      <div className="grid items-start gap-6 lg:grid-cols-3">
+        {/* Main column */}
+        <div className="space-y-6 lg:col-span-2">
+          {!quotation && (
+            <section className="rounded-xl border border-line bg-card p-5 shadow-sm sm:p-6">
+              <h2 className="text-base font-semibold text-fg">Customer enquiry</h2>
+              <p className="mt-1 text-sm text-fg-muted">Choose the enquiry this quotation answers.</p>
 
-      {!quotation && (
-        <div>
-          <label className="mb-2 block text-sm font-medium">
-            Customer enquiry *
-          </label>
-          <select
-            required
-            value={enquiryId}
-            onChange={(event) => setEnquiryId(event.target.value)}
-            className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 dark:border-gray-700 dark:bg-gray-900"
-          >
-            <option value="">Select an enquiry</option>
-            {enquiries.map((enquiry) => (
-              <option key={enquiry.id} value={enquiry.id}>
-                {enquiry.enquiry_number} — {enquiry.customer_name} ({enquiry.status})
-              </option>
-            ))}
-          </select>
-          {enquiries.length === 0 && (
-            <p className="mt-1 text-xs text-gray-500">
-              No eligible enquiries are currently available.
-            </p>
+              <div className="mt-5">
+                <Select
+                  label="Enquiry"
+                  required
+                  value={enquiryId}
+                  onChange={(event) => setEnquiryId(event.target.value)}
+                  placeholder="Select an enquiry"
+                  options={enquiries.map((enquiry) => ({
+                    label: `${enquiry.enquiry_number} — ${enquiry.customer_name} (${enquiry.status})`,
+                    value: String(enquiry.id),
+                  }))}
+                  hint={
+                    enquiries.length === 0
+                      ? 'No eligible enquiries are currently available.'
+                      : undefined
+                  }
+                />
+              </div>
+            </section>
           )}
-        </div>
-      )}
 
-      <section className="space-y-3">
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <h3 className="font-semibold">Quotation items</h3>
-            <p className="text-sm text-gray-500">
-              Add the machines and quantities being quoted.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={addItem}
-            disabled={machines.length === 0}
-            className="inline-flex items-center gap-2 rounded-lg bg-gray-900 px-3 py-2 text-sm font-medium text-white disabled:opacity-50 dark:bg-white dark:text-gray-900"
+          <section
+            aria-labelledby="items-heading"
+            className="rounded-xl border border-line bg-card p-5 shadow-sm sm:p-6"
           >
-            <Plus size={16} /> Add machine
-          </button>
-        </div>
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 id="items-heading" className="text-base font-semibold text-fg">
+                  Quotation items
+                </h2>
+                <p className="mt-1 text-sm text-fg-muted">
+                  Add the machines and quantities being quoted.
+                </p>
+              </div>
 
-        {items.map((item, index) => (
-          <div
-            key={index}
-            className="grid gap-3 rounded-xl border border-gray-200 p-4 dark:border-gray-700 md:grid-cols-12"
-          >
-            <div className="md:col-span-4">
-              <label className="mb-1 block text-xs font-medium">Machine</label>
-              <select
-                value={item.machine_model_id}
-                onChange={(event) =>
-                  changeMachine(index, Number(event.target.value))
-                }
-                className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 dark:border-gray-700 dark:bg-gray-900"
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={addItem}
+                disabled={machines.length === 0}
               >
-                {machines.map((machine) => (
-                  <option key={machine.id} value={machine.id}>
-                    {machine.name} ({machine.model_number})
-                  </option>
-                ))}
-              </select>
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                Add machine
+              </Button>
             </div>
 
-            <div className="md:col-span-2">
-              <label className="mb-1 block text-xs font-medium">Quantity</label>
-              <input
-                type="number"
-                min="1"
-                step="1"
-                value={item.quantity}
-                onChange={(event) =>
-                  updateItem(index, { quantity: Number(event.target.value) })
-                }
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 dark:border-gray-700 dark:bg-gray-900"
+            {items.length === 0 ? (
+              <div className="mt-5 rounded-lg border border-dashed border-line bg-surface-alt px-6 py-10 text-center">
+                <PackageOpen className="mx-auto h-9 w-9 text-fg-muted" aria-hidden="true" />
+                <p className="mt-3 font-medium text-fg">No machines added yet</p>
+                <p className="mt-1 text-sm text-fg-muted">
+                  Use “Add machine” to start building this quotation.
+                </p>
+              </div>
+            ) : (
+              <ul className="mt-5 space-y-4">
+                {items.map((item, index) => (
+                  <li
+                    key={index}
+                    className="rounded-xl border border-line border-l-4 border-l-brand-red bg-surface p-4"
+                  >
+                    <p className="text-xs font-semibold text-fg-muted">Item {index + 1}</p>
+
+                    <div className="mt-3 grid gap-4 md:grid-cols-12">
+                      <div className="md:col-span-6">
+                        <Select
+                          label="Machine"
+                          value={String(item.machine_model_id)}
+                          onChange={(event) => changeMachine(index, Number(event.target.value))}
+                          options={machineOptions}
+                        />
+                      </div>
+
+                      <div className="md:col-span-2">
+                        <Input
+                          label="Quantity"
+                          type="number"
+                          min="1"
+                          step="1"
+                          value={item.quantity}
+                          onChange={(event) =>
+                            updateItem(index, { quantity: Number(event.target.value) })
+                          }
+                        />
+                      </div>
+
+                      <div className="md:col-span-4">
+                        <Input
+                          label="Unit price (NPR)"
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          value={item.unit_price_paisa / 100}
+                          onChange={(event) =>
+                            updateItem(index, {
+                              unit_price_paisa: Math.round(Number(event.target.value) * 100),
+                            })
+                          }
+                        />
+                      </div>
+
+                      <div className="md:col-span-12">
+                        <Input
+                          label="Description"
+                          value={item.description}
+                          onChange={(event) => updateItem(index, { description: event.target.value })}
+                          maxLength={500}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="mt-4 flex items-center justify-between gap-3 border-t border-line pt-3">
+                      <p className="text-sm text-fg-muted">
+                        Line total{' '}
+                        <span className="ml-1 text-base font-bold tabular-nums text-fg">
+                          {formatPaisa(item.quantity * item.unit_price_paisa)}
+                        </span>
+                      </p>
+
+                      <Button
+                        type="button"
+                        variant="danger"
+                        size="sm"
+                        onClick={() =>
+                          setItems((current) => current.filter((_, itemIndex) => itemIndex !== index))
+                        }
+                        aria-label={`Remove item ${index + 1}`}
+                      >
+                        <Trash2 className="h-4 w-4" aria-hidden="true" />
+                        Remove
+                      </Button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          <section className="rounded-xl border border-line bg-card p-5 shadow-sm sm:p-6">
+            <h2 className="text-base font-semibold text-fg">Terms and conditions</h2>
+            <p className="mt-1 text-sm text-fg-muted">Payment, delivery or warranty terms shown to the customer.</p>
+
+            <div className="mt-5">
+              <Textarea
+                label="Terms"
+                rows={5}
+                maxLength={5000}
+                showCount
+                value={terms}
+                onChange={(event) => setTerms(event.target.value)}
+                placeholder="Enter payment, delivery or warranty terms..."
               />
             </div>
+          </section>
+        </div>
 
-            <div className="md:col-span-3">
-              <label className="mb-1 block text-xs font-medium">
-                Unit price (NPR)
-              </label>
-              <input
+        {/* Side column */}
+        <aside className="lg:sticky lg:top-24">
+          <section
+            aria-labelledby="summary-heading"
+            className="rounded-xl border border-line border-t-4 border-t-brand-red bg-card p-5 shadow-sm"
+          >
+            <h2 id="summary-heading" className="text-sm font-semibold text-fg">
+              Pricing and validity
+            </h2>
+
+            <div className="mt-4 space-y-4">
+              <Input
+                label="Discount (NPR)"
                 type="number"
                 min="0"
                 step="0.01"
-                value={item.unit_price_paisa / 100}
-                onChange={(event) =>
-                  updateItem(index, {
-                    unit_price_paisa: Math.round(
-                      Number(event.target.value) * 100
-                    ),
-                  })
-                }
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 dark:border-gray-700 dark:bg-gray-900"
+                value={discount}
+                onChange={(event) => setDiscount(event.target.value)}
+                error={discountTooHigh ? 'The discount cannot be more than the subtotal.' : undefined}
+              />
+
+              <Input
+                label="Tax (NPR)"
+                type="number"
+                min="0"
+                step="0.01"
+                value={tax}
+                onChange={(event) => setTax(event.target.value)}
+              />
+
+              <Input
+                label="Valid until"
+                type="date"
+                value={validUntil}
+                onChange={(event) => setValidUntil(event.target.value)}
+                hint="Optional. Customers see how long the quotation stays valid."
               />
             </div>
 
-            <div className="flex items-end justify-between gap-2 md:col-span-3">
-              <p className="pb-2 text-sm font-medium">
-                {formatNpr(item.quantity * item.unit_price_paisa)}
-              </p>
-              <button
-                type="button"
-                onClick={() =>
-                  setItems((current) =>
-                    current.filter((_, itemIndex) => itemIndex !== index)
-                  )
-                }
-                className="rounded-lg p-2 text-red-600 hover:bg-red-50 dark:hover:bg-red-950"
-                aria-label="Remove item"
+            <dl className="mt-5 space-y-3 border-t border-line pt-5 text-sm">
+              <div className="flex justify-between gap-4">
+                <dt className="text-fg-muted">Subtotal</dt>
+                <dd className="font-medium tabular-nums text-fg">{formatPaisa(subtotal)}</dd>
+              </div>
+
+              {discountPaisa > 0 && (
+                <div className="flex justify-between gap-4">
+                  <dt className="text-fg-muted">Discount</dt>
+                  <dd className="font-medium tabular-nums text-success">− {formatPaisa(discountPaisa)}</dd>
+                </div>
+              )}
+
+              {taxPaisa > 0 && (
+                <div className="flex justify-between gap-4">
+                  <dt className="text-fg-muted">Tax</dt>
+                  <dd className="font-medium tabular-nums text-fg">{formatPaisa(taxPaisa)}</dd>
+                </div>
+              )}
+
+              <div className="flex items-baseline justify-between gap-4 border-t border-line pt-4">
+                <dt className="font-semibold text-fg">Total</dt>
+                <dd className="text-2xl font-extrabold tabular-nums text-accent">{formatPaisa(total)}</dd>
+              </div>
+            </dl>
+
+            {error && (
+              <p
+                role="alert"
+                className="mt-5 rounded-lg border border-danger-line bg-danger-bg px-3 py-2 text-sm text-danger"
               >
-                <Trash2 size={17} />
-              </button>
+                {error}
+              </p>
+            )}
+
+            <div className="mt-5 flex flex-col gap-2">
+              <Button
+                type="submit"
+                size="lg"
+                fullWidth
+                loading={submitting}
+                loadingText="Saving..."
+                disabled={items.length === 0}
+              >
+                {quotation ? 'Save changes' : 'Create draft'}
+              </Button>
+
+              {onCancel && (
+                <Button type="button" variant="secondary" fullWidth onClick={onCancel} disabled={submitting}>
+                  Cancel
+                </Button>
+              )}
             </div>
-
-            <div className="md:col-span-12">
-              <label className="mb-1 block text-xs font-medium">
-                Description
-              </label>
-              <input
-                value={item.description}
-                onChange={(event) =>
-                  updateItem(index, { description: event.target.value })
-                }
-                maxLength={500}
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 dark:border-gray-700 dark:bg-gray-900"
-              />
-            </div>
-          </div>
-        ))}
-      </section>
-
-      <section className="grid gap-4 md:grid-cols-3">
-        <div>
-          <label className="mb-1 block text-sm font-medium">
-            Discount (NPR)
-          </label>
-          <input
-            type="number"
-            min="0"
-            step="0.01"
-            value={discount}
-            onChange={(event) => setDiscount(event.target.value)}
-            className="w-full rounded-lg border border-gray-300 px-3 py-2 dark:border-gray-700 dark:bg-gray-900"
-          />
-        </div>
-        <div>
-          <label className="mb-1 block text-sm font-medium">Tax (NPR)</label>
-          <input
-            type="number"
-            min="0"
-            step="0.01"
-            value={tax}
-            onChange={(event) => setTax(event.target.value)}
-            className="w-full rounded-lg border border-gray-300 px-3 py-2 dark:border-gray-700 dark:bg-gray-900"
-          />
-        </div>
-        <div>
-          <label className="mb-1 block text-sm font-medium">
-            Valid until
-          </label>
-          <input
-            type="date"
-            value={validUntil}
-            onChange={(event) => setValidUntil(event.target.value)}
-            className="w-full rounded-lg border border-gray-300 px-3 py-2 dark:border-gray-700 dark:bg-gray-900"
-          />
-        </div>
-      </section>
-
-      <div>
-        <label className="mb-1 block text-sm font-medium">
-          Terms and conditions
-        </label>
-        <textarea
-          rows={4}
-          maxLength={5000}
-          value={terms}
-          onChange={(event) => setTerms(event.target.value)}
-          placeholder="Enter payment, delivery or warranty terms..."
-          className="w-full rounded-lg border border-gray-300 px-3 py-2 dark:border-gray-700 dark:bg-gray-900"
-        />
-      </div>
-
-      <div className="ml-auto max-w-sm space-y-2 rounded-xl bg-gray-50 p-4 dark:bg-gray-800">
-        <div className="flex justify-between text-sm">
-          <span>Subtotal</span><span>{formatNpr(subtotal)}</span>
-        </div>
-        <div className="flex justify-between text-sm">
-          <span>Discount</span><span>- {formatNpr(discountPaisa)}</span>
-        </div>
-        <div className="flex justify-between text-sm">
-          <span>Tax</span><span>{formatNpr(taxPaisa)}</span>
-        </div>
-        <div className="flex justify-between border-t border-gray-200 pt-2 font-bold dark:border-gray-700">
-          <span>Total</span><span>{formatNpr(total)}</span>
-        </div>
-      </div>
-
-      <div className="flex justify-end">
-        <button
-          type="submit"
-          disabled={submitting || items.length === 0}
-          className="rounded-lg bg-[#C31C2A] px-6 py-2.5 font-semibold text-white hover:bg-[#A31C28] disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          {submitting ? "Saving..." : quotation ? "Save changes" : "Create draft"}
-        </button>
+          </section>
+        </aside>
       </div>
     </form>
-  );
+  )
 }
