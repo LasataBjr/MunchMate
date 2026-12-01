@@ -10,6 +10,7 @@ import MachineCatalogPage from "../features/public/machine-catalog/MachineCatalo
 import MachineDetailsPage from "../features/public/machine-details/MachineDetailsPage";
 import ContactPage from "../features/public/contact/ContactPage";
 import EnquiryPage from "../features/public/enquiries/EnquiryPage";
+import NotFoundPage from "../features/public/not-found/NotFoundPage";
 
 //Authentication
 import ProtectedRoute from "../features/auth/components/ProtectedRoute";
@@ -58,17 +59,7 @@ import StaffPage from "../features/admin/staff/StaffPage";
 import CreateStaffPage from "../features/admin/staff/CreateStaffPage";
 import EditStaffPage from "../features/admin/staff/EditStaffPage";
 import StaffDetailsPage from "../features/admin/staff/StaffDetailsPage";
-
-function PlaceholderPage({ title }: { title: string }) {
-  return (
-    <section className="rounded-xl border border-line bg-white p-6">
-      <h1 className="text-2xl font-bold text-brand-black">{title}</h1>
-      <p className="mt-2 text-fg-muted">
-        This page is under development.
-      </p>
-    </section>
-  );
-}
+import SettingsPage from "../features/admin/settings/SettingsPage";
 
 export const router = createBrowserRouter([
   {
@@ -161,13 +152,10 @@ export const router = createBrowserRouter([
           { path: "staff/:id/edit", element: <EditStaffPage /> },
           { path: "staff/:id", element: <StaffDetailsPage /> },
 
-          { path: "settings", element: <PlaceholderPage title="Settings" /> },
+          { path: "settings", element: <SettingsPage /> },
         ],
       },
     ],
   },
-  {
-    path: "*",
-    element: <PlaceholderPage title="Page Not Found" />,
-  },
+  { path: "*", element: <NotFoundPage />  },
 ]);

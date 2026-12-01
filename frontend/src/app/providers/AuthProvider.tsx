@@ -19,6 +19,12 @@ import type {
   RegisterInput,
 } from "../../types/auth.types";
 
+const AUTH_CHANNEL_NAME = "grab24-auth";
+
+type AuthMessage = {
+  type: "SESSION_CHANGED";
+};
+
 interface AuthContextType {
   user: AuthUser | null;
   isLoading: boolean;
@@ -26,6 +32,7 @@ interface AuthContextType {
   login: (input: LoginInput) => Promise<AuthUser>;
   logout: () => Promise<void>;
   register: (input: RegisterInput) => Promise<AuthUser>;
+  clearSession: () => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -51,6 +58,44 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     checkSession();
   }, []);
 
+  useEffect(() => {
+    const channel = new BroadcastChannel(AUTH_CHANNEL_NAME);
+
+    channel.onmessage = async (event: MessageEvent<AuthMessage>) => {
+      if (event.data?.type !== "SESSION_CHANGED") return;
+
+      setIsLoading(true);
+
+      try {
+        const response = await getCurrentUser();
+        setUser(response.user);
+      } catch {
+        setUser(null);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    return () => {
+      channel.close();
+    };
+  }, []);
+
+  function notifyOtherTabs() {
+    const channel = new BroadcastChannel(AUTH_CHANNEL_NAME);
+
+    channel.postMessage({
+      type: "SESSION_CHANGED",
+    });
+
+    channel.close();
+  }
+
+  function clearSession(): void {
+    setUser(null);
+    notifyOtherTabs();
+  }
+
   async function login(input: LoginInput): Promise<AuthUser> {
     await loginRequest(input);
 
@@ -58,6 +103,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const response = await getCurrentUser();
 
     setUser(response.user);
+    notifyOtherTabs();
 
     return response.user;
   }
@@ -69,6 +115,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const response = await getCurrentUser();
 
     setUser(response.user);
+    notifyOtherTabs();
 
     return response.user;
   }
@@ -79,6 +126,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } finally {
       // Clear local authentication state even if the request fails.
       setUser(null);
+      notifyOtherTabs();
     }
   }
 
@@ -91,6 +139,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         login,
         register,
         logout,
+        clearSession,
       }}
     >
       {children}
