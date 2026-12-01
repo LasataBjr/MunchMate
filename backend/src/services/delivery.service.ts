@@ -705,8 +705,8 @@ export function getMyDeliveries(customerId: number) {
   `).all(customerId);
 }
 
-// Get one delivery belonging to one customer,
-// including its assigned machines.
+
+// Get one delivery belonging to one customer, including its assigned machines.
 export function getMyDeliveryById(deliveryId: number, customerId: number) {
   const delivery = db.prepare(`
     SELECT
@@ -723,11 +723,23 @@ export function getMyDeliveryById(deliveryId: number, customerId: number) {
       d.scheduled_at,
       d.delivered_at,
       d.created_at,
-      o.order_number
+      o.order_number,
+      COUNT(di.id) AS total_items,
+      COALESCE(
+        SUM(
+          CASE
+            WHEN di.status = 'delivered' THEN 1
+            ELSE 0
+          END
+        ),
+        0
+      ) AS delivered_items
     FROM deliveries d
     JOIN orders o ON o.id = d.order_id
+    LEFT JOIN delivery_items di ON di.delivery_id = d.id
     WHERE d.id = ?
       AND o.customer_id = ?
+    GROUP BY d.id
   `).get(deliveryId, customerId);
 
   if (!delivery) {
@@ -760,6 +772,7 @@ export function getMyDeliveryById(deliveryId: number, customerId: number) {
     items,
   };
 }
+
 
 
 // Update a delivery schedule.
