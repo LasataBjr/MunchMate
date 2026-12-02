@@ -1,11 +1,16 @@
-import { StrictMode } from 'react'
-import { createRoot } from 'react-dom/client'
-import './index.css'
-import '@fontsource-variable/inter';
-import App from '../src/app/App.tsx'
+import { StrictMode } from "react";
+import { createRoot } from "react-dom/client";
 
-createRoot(document.getElementById('root')!).render(
+import "./index.css";
+import "@fontsource-variable/inter";
+
+import App from "../src/app/App";
+import { BusinessSettingsProvider } from "../src/app/providers/BusinessSettingsContext";
+
+createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <App />
-  </StrictMode>,
-)
+    <BusinessSettingsProvider>
+      <App />
+    </BusinessSettingsProvider>
+  </StrictMode>
+);
