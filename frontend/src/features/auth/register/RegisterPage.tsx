@@ -8,6 +8,7 @@ import AuthShell from '../../../components/layout/AuthShell'
 import Button from '../../../components/ui/Button'
 import Input from '../../../components/ui/Input'
 import PasswordInput from '../../../components/ui/PasswordInput'
+import { usePageTitle } from '../../../utils/usePageTitle'
 
 type CustomerType = 'individual' | 'company'
 
@@ -17,6 +18,7 @@ const accountTypes: { value: CustomerType; label: string; hint: string; icon: ty
 ]
 
 function RegisterPage() {
+  usePageTitle("Create account");
   const { register } = useAuth()
   const navigate = useNavigate()
 

@@ -2,9 +2,12 @@ import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import axios from 'axios'
 
+import { usePageTitle } from '../../../utils/usePageTitle';
 import Container from '../../../components/layout/Container'
 import { getMachines } from '../../../services/api/machines.api'
 import { createEnquiry } from '../../../services/api/enquiries.api'
+import { FileText } from 'lucide-react'
+import PageHeader from '../../../components/layout/PageHeader'
 
 import type { Machine } from '../machine-catalog/types/machine.types'
 import type {
@@ -18,6 +21,7 @@ import EnquirySummary from './components/EnquirySummary'
 import EnquirySuccess from './components/EnquirySuccess'
 
 function EnquiryPage() {
+  usePageTitle("Request an enquiry");
   const [searchParams] = useSearchParams()
   const requestedMachineId = searchParams.get('machineId')
 
@@ -183,17 +187,12 @@ function EnquiryPage() {
 
   return (
     <>
-      <div className="border-b border-line bg-gradient-to-b from-surface-alt to-surface">
-        <Container className="py-10 sm:py-12">
-          <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">
-            Request a <span className="text-accent">quotation</span>
-          </h1>
-          <p className="mt-3 max-w-2xl leading-7 text-fg-muted">
-            Choose the vending machines you are interested in, set the quantities and share any
-            requirements. Our team will then prepare a quotation for you.
-          </p>
-        </Container>
-      </div>
+      <PageHeader
+        align="left"
+        icon={FileText}
+        title={<>Request a <span className="text-accent">quotation</span></>}
+        description="Choose the vending machines you are interested in, set the quantities and share any requirements."
+      />
 
       <Container className="py-8 sm:py-10">
         {error && selected.length === 0 && !submittedNumber && (

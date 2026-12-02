@@ -10,8 +10,10 @@ import { getAdminDeliveries } from "../../../services/api/deliveries.api";
 import { createInstallation } from "../../../services/api/installations.api";
 
 import type { AdminDelivery } from "../deliveries/types/delivery.types";
+import { usePageTitle } from '../../../utils/usePageTitle';
 
 export default function CreateInstallationPage() {
+  usePageTitle("Create installation");
   const navigate = useNavigate();
 
   const [deliveries, setDeliveries] = useState<AdminDelivery[]>([]);

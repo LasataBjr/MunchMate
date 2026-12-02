@@ -13,11 +13,8 @@ import {
 } from "lucide-react";
 
 import { getAdminEnquiries } from "../../../services/api/enquiries.api";
-
-import type {
-  AdminEnquiry,
-  EnquiryStatus,
-} from "./types/enquiry.types";
+import type { AdminEnquiry, EnquiryStatus } from "./types/enquiry.types";
+import { usePageTitle } from '../../../utils/usePageTitle';
 
 type StatusFilter = "all" | EnquiryStatus;
 
@@ -117,6 +114,7 @@ function LoadingRows() {
 }
 
 function EnquiriesPage() {
+  usePageTitle("Enquiries");
   const [enquiries, setEnquiries] = useState<AdminEnquiry[]>([]);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");

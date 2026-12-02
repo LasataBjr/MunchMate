@@ -13,6 +13,7 @@ import { useDelayedVisible } from '../../../hooks/useDelayedVisible'
 import { getMyOrderById } from '../../../services/api/orders.api'
 import { formatDateTime } from '../../../utils/formatDate'
 import { formatOrderAmount } from '../../../utils/orderFormatters'
+import { usePageTitle } from '../../../utils/usePageTitle';
 
 import type { MyOrderDetails } from './types/order.types'
 import {
@@ -25,6 +26,7 @@ import {
 } from './orderStatus'
 
 export default function OrderDetailsPage() {
+  usePageTitle("Order details");
   const { id } = useParams<{ id: string }>()
   const validId = Boolean(id && /^\d+$/.test(id) && Number(id) > 0)
 

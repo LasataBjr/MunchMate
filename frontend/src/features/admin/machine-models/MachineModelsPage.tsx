@@ -10,6 +10,7 @@ import ErrorMessage from '../../../components/ui/ErrorMessage'
 import Skeleton from '../../../components/ui/Skeleton'
 import { useDelayedVisible } from '../../../hooks/useDelayedVisible'
 import { getAdminMachines, getMachineCategories, updateMachineStatus, } from '../../../services/api/machines.api'
+import { usePageTitle } from '../../../utils/usePageTitle';
 
 import type { AdminMachine, MachineCategory } from '../../public/machine-catalog/types/machine.types'
 
@@ -17,6 +18,7 @@ import MachineModelFilters from './components/MachineModelFilters'
 import MachineModelsTable from './components/MachineModelsTable'
 
 function MachineModelsPage() {
+  usePageTitle("Machine models");
   const navigate = useNavigate();
   
   const [machines, setMachines] = useState<AdminMachine[]>([])

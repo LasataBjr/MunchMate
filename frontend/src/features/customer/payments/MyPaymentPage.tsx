@@ -8,6 +8,7 @@ import ErrorMessage from '../../../components/ui/ErrorMessage'
 import FilterChips from '../../../components/ui/FilterChips'
 import Skeleton from '../../../components/ui/Skeleton'
 import { useDelayedVisible } from '../../../hooks/useDelayedVisible'
+import { usePageTitle } from '../../../utils/usePageTitle';
 
 import { checkPaymentStatus, getMyPayments } from '../../../services/api/payment.api'
 
@@ -19,6 +20,7 @@ import { matchesPaymentFilter, paymentFilterLabels } from './paymentStatus'
 const filters = Object.keys(paymentFilterLabels) as PaymentFilter[]
 
 export default function MyPaymentsPage() {
+  usePageTitle("My payments");
   const [payments, setPayments] = useState<CustomerPayment[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [refreshing, setRefreshing] = useState(false)

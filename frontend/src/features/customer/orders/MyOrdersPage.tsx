@@ -9,6 +9,7 @@ import FilterChips from '../../../components/ui/FilterChips'
 import Skeleton from '../../../components/ui/Skeleton'
 import { useDelayedVisible } from '../../../hooks/useDelayedVisible'
 import { getMyOrders } from '../../../services/api/orders.api'
+import { usePageTitle } from '../../../utils/usePageTitle';
 
 import type { MyOrderListItem } from './types/order.types'
 import OrderCard from './components/OrderCard'
@@ -17,6 +18,7 @@ import { matchesOrderFilter, needsPayment, orderFilterLabels, type OrderFilter }
 const filters = Object.keys(orderFilterLabels) as OrderFilter[]
 
 export default function MyOrdersPage() {
+  usePageTitle("My orders");
   // null means "not loaded yet"
   const [orders, setOrders] = useState<MyOrderListItem[] | null>(null)
   const [error, setError] = useState<string | null>(null)

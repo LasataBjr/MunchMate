@@ -1,106 +1,105 @@
-import { useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useEffect, useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { AlertTriangle, PackageOpen } from 'lucide-react'
 
-import { getAdminQuotations } from "../../../../services/api/quotations.api";
-import {
-  createOrder,
-  getQuotationRemainingItems,
-} from "../../../../services/api/orders.api";
+import Button from '../../../../components/ui/Button'
+import ErrorMessage from '../../../../components/ui/ErrorMessage'
+import RecordTable, { type RecordColumn } from '../../../../components/ui/RecordTable'
+import Select from '../../../../components/ui/Select'
+import Skeleton from '../../../../components/ui/Skeleton'
+import { fieldClass } from '../../../../components/ui/fieldStyles'
+import { useDelayedVisible } from '../../../../hooks/useDelayedVisible'
+import { getAdminQuotations } from '../../../../services/api/quotations.api'
+import { createOrder, getQuotationRemainingItems } from '../../../../services/api/orders.api'
+import { getApiErrorMessage } from '../../../../utils/getApiErrorMessage'
+import { formatOrderAmount } from '../../../../utils/orderFormatters'
 
-import type { AdminQuotation } from "../../quotations/types/quotation.types";
+import type { AdminQuotation } from '../../quotations/types/quotation.types'
 
 import type {
   RemainingQuotationItem,
   QuotationRemainingResponse,
   CreateOrderItemInput,
-} from "../types/order.types";
-
-function formatNpr(paisa: number) {
-  return `NPR ${(paisa / 100).toLocaleString("en-NP", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })}`;
-}
-
-function getErrorMessage(error: unknown) {
-  const apiError = error as {
-    response?: { data?: { message?: string } };
-  };
-
-  return (
-    apiError.response?.data?.message ||
-    "Something went wrong. Please try again."
-  );
-}
+} from '../types/order.types'
 
 export default function CreateOrderForm() {
-  const navigate = useNavigate();
+  const navigate = useNavigate()
 
-  const [quotations, setQuotations] = useState<AdminQuotation[]>([]);
-  const [quotationId, setQuotationId] = useState("");
-  const [quotationData, setQuotationData] =
-    useState<QuotationRemainingResponse | null>(null);
+  // null means "not loaded yet"
+  const [quotations, setQuotations] = useState<AdminQuotation[] | null>(null)
+  const [quotationsError, setQuotationsError] = useState('')
+  const [quotationsReload, setQuotationsReload] = useState(0)
 
-  const [quantities, setQuantities] = useState<Record<number, number>>({});
-  const [loadingQuotations, setLoadingQuotations] = useState(true);
-  const [loadingItems, setLoadingItems] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState("");
+  const [quotationId, setQuotationId] = useState('')
+  const [quotationData, setQuotationData] = useState<QuotationRemainingResponse | null>(null)
+  const [itemsError, setItemsError] = useState('')
+  const [itemsReload, setItemsReload] = useState(0)
+
+  const [quantities, setQuantities] = useState<Record<number, number>>({})
+  const [loadingItems, setLoadingItems] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
+  const [error, setError] = useState('')
+
+  const loadingQuotations = quotations === null && !quotationsError
+  const showSkeleton = useDelayedVisible(loadingQuotations)
 
   useEffect(() => {
+    let cancelled = false
+
     async function loadQuotations() {
       try {
-        const response = await getAdminQuotations();
+        setQuotationsError('')
 
-        setQuotations(
-          response.quotations.filter(
-            (quotation) => quotation.status === "accepted"
-          )
-        );
+        const response = await getAdminQuotations()
+
+        if (!cancelled) {
+          setQuotations(response.quotations.filter((quotation) => quotation.status === 'accepted'))
+        }
       } catch {
-        setError("Unable to load accepted quotations.");
-      } finally {
-        setLoadingQuotations(false);
+        if (!cancelled) setQuotationsError('Unable to load accepted quotations.')
       }
     }
 
-    void loadQuotations();
-  }, []);
+    void loadQuotations()
+    return () => {
+      cancelled = true
+    }
+  }, [quotationsReload])
 
   useEffect(() => {
     if (!quotationId) {
-      setQuotationData(null);
-      setQuantities({});
-      return;
+      setQuotationData(null)
+      setQuantities({})
+      setItemsError('')
+      return
     }
 
-    let active = true;
+    let active = true
 
     async function loadRemainingItems() {
       try {
-        setLoadingItems(true);
-        setError("");
-        setQuotationData(null);
-        setQuantities({});
+        setLoadingItems(true)
+        setItemsError('')
+        setError('')
+        setQuotationData(null)
+        setQuantities({})
 
-        const response = await getQuotationRemainingItems(
-          Number(quotationId)
-        );
+        const response = await getQuotationRemainingItems(Number(quotationId))
 
-        if (active) setQuotationData(response);
-      } catch (error) {
-        if (active) setError(getErrorMessage(error));
+        if (active) setQuotationData(response)
+      } catch (err) {
+        if (active) setItemsError(getApiErrorMessage(err, 'Unable to load the quotation items.'))
       } finally {
-        if (active) setLoadingItems(false);
+        if (active) setLoadingItems(false)
       }
     }
 
-    void loadRemainingItems();
+    void loadRemainingItems()
 
     return () => {
-      active = false;
-    };
-  }, [quotationId]);
+      active = false
+    }
+  }, [quotationId, itemsReload])
 
   const selectedItems = useMemo(() => {
     return Object.entries(quantities)
@@ -108,299 +107,348 @@ export default function CreateOrderForm() {
       .map(([id, quantity]) => ({
         quotation_item_id: Number(id),
         quantity,
-      }));
-  }, [quantities]);
+      }))
+  }, [quantities])
 
   const selectedSubtotal = useMemo(() => {
-    if (!quotationData) return 0;
+    if (!quotationData) return 0
 
     return selectedItems.reduce((total, selected) => {
-      const item = quotationData.items.find(
-        (entry) => entry.quotation_item_id === selected.quotation_item_id
-      );
+      const item = quotationData.items.find((entry) => entry.quotation_item_id === selected.quotation_item_id)
 
-      return total + (item?.unit_price_paisa ?? 0) * selected.quantity;
-    }, 0);
-  }, [quotationData, selectedItems]);
+      return total + (item?.unit_price_paisa ?? 0) * selected.quantity
+    }, 0)
+  }, [quotationData, selectedItems])
 
-  function updateQuantity(
-    item: RemainingQuotationItem,
-    value: number
-  ) {
-    const safeValue = Math.max(
-      0,
-      Math.min(item.remaining_quantity, value)
-    );
+  const selectedQuantity = selectedItems.reduce((total, item) => total + item.quantity, 0)
+
+  function updateQuantity(item: RemainingQuotationItem, value: number) {
+    const safeValue = Math.max(0, Math.min(item.remaining_quantity, Number.isFinite(value) ? value : 0))
 
     setQuantities((previous) => ({
       ...previous,
       [item.quotation_item_id]: safeValue,
-    }));
+    }))
+  }
+
+  function selectAllRemaining() {
+    if (!quotationData) return
+
+    setQuantities(
+      Object.fromEntries(
+        quotationData.items
+          .filter((item) => item.remaining_quantity > 0)
+          .map((item) => [item.quotation_item_id, item.remaining_quantity])
+      )
+    )
   }
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+    event.preventDefault()
 
     if (!quotationId || !quotationData) {
-      setError("Please select a quotation.");
-      return;
+      setError('Please select a quotation.')
+      return
     }
 
     if (selectedItems.length === 0) {
-      setError("Please select at least one machine.");
-      return;
+      setError('Please select at least one machine.')
+      return
     }
 
-    const items: CreateOrderItemInput[] = selectedItems;
+    const items: CreateOrderItemInput[] = selectedItems
 
     try {
-      setSubmitting(true);
-      setError("");
+      setSubmitting(true)
+      setError('')
 
       const response = await createOrder({
         quotation_id: Number(quotationId),
         items,
-      });
+      })
 
-      navigate(`/admin/orders/${response.order.id}`);
-    } catch (error) {
-      setError(getErrorMessage(error));
+      navigate(`/admin/orders/${response.order.id}`)
+    } catch (err) {
+      setError(getApiErrorMessage(err, 'Something went wrong. Please try again.'))
     } finally {
-      setSubmitting(false);
+      setSubmitting(false)
     }
   }
 
-  return (
-    <form onSubmit={handleSubmit} className="space-y-6">
-      <section className="rounded-xl border border-gray-200 bg-white p-5 dark:border-gray-700 dark:bg-gray-900">
-        <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
-          Select accepted quotation
-        </h2>
-
-        <p className="mt-1 text-sm text-gray-500">
-          Only accepted quotations can be converted into orders.
-        </p>
-
-        <select
-          value={quotationId}
-          onChange={(event) => setQuotationId(event.target.value)}
-          disabled={loadingQuotations || submitting}
-          className="mt-4 w-full rounded-lg border border-gray-300 bg-white px-3 py-3 dark:border-gray-700 dark:bg-gray-900"
-        >
-          <option value="">
-            {loadingQuotations
-              ? "Loading quotations..."
-              : "Choose a quotation"}
-          </option>
-
-          {quotations.map((quotation) => (
-            <option key={quotation.id} value={quotation.id}>
-              {quotation.quotation_number} —{" "}
-              {quotation.company_name || quotation.customer_name}
-            </option>
-          ))}
-        </select>
-
-        {!loadingQuotations && quotations.length === 0 && (
-          <p className="mt-3 text-sm text-amber-600">
-            No accepted quotations are currently available.
-          </p>
-        )}
-      </section>
-
-      {loadingItems && (
-        <div className="rounded-xl border border-gray-200 p-8 text-center text-gray-500 dark:border-gray-700">
-          Loading quotation items...
-        </div>
-      )}
-
-      {quotationData && !loadingItems && (
+  const columns: RecordColumn<RemainingQuotationItem>[] = [
+    {
+      key: 'machine',
+      header: 'Machine',
+      render: (item) => (
         <>
-          <section className="rounded-xl border border-gray-200 bg-white p-5 dark:border-gray-700 dark:bg-gray-900">
-            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
-              Customer information
-            </h2>
+          <span className="block">{item.current_machine_name}</span>
+          <span className="block font-mono text-xs font-normal text-fg-muted">{item.model_number}</span>
+          <span className="mt-1 block text-xs font-normal text-fg-muted">{item.description}</span>
+        </>
+      ),
+    },
+    { key: 'quoted', header: 'Quoted', align: 'right', render: (item) => item.quoted_quantity },
+    { key: 'ordered', header: 'Already ordered', align: 'right', render: (item) => item.ordered_quantity },
+    {
+      key: 'remaining',
+      header: 'Remaining',
+      align: 'right',
+      render: (item) => <span className="font-semibold text-fg">{item.remaining_quantity}</span>,
+    },
+    {
+      key: 'unit',
+      header: 'Unit price',
+      align: 'right',
+      render: (item) => formatOrderAmount(item.unit_price_paisa),
+    },
+    {
+      key: 'quantity',
+      header: 'Order quantity',
+      align: 'right',
+      render: (item) =>
+        item.remaining_quantity === 0 ? (
+          <span className="text-xs text-fg-muted">Fully ordered</span>
+        ) : (
+          <span className="inline-flex items-center justify-end gap-2">
+            <input
+              type="number"
+              min={0}
+              max={item.remaining_quantity}
+              step={1}
+              disabled={submitting}
+              value={quantities[item.quotation_item_id] ?? 0}
+              onChange={(event) => updateQuantity(item, Number(event.target.value))}
+              aria-label={`Order quantity for ${item.current_machine_name}`}
+              className={`${fieldClass(false)} w-20 tabular-nums`}
+            />
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={submitting}
+              onClick={() => updateQuantity(item, item.remaining_quantity)}
+              aria-label={`Order all remaining ${item.current_machine_name}`}
+            >
+              Max
+            </Button>
+          </span>
+        ),
+    },
+  ]
 
-            <div className="mt-4 grid gap-4 sm:grid-cols-2">
-              <div>
-                <p className="text-xs text-gray-500">Customer</p>
-                <p className="mt-1 font-medium text-gray-900 dark:text-white">
-                  {quotationData.quotation.company_name ||
-                    quotationData.quotation.customer_name}
-                </p>
-              </div>
+  const allOrdered = quotationData?.items.every((item) => item.remaining_quantity === 0) ?? false
+  const customerName = quotationData
+    ? quotationData.quotation.company_name || quotationData.quotation.customer_name
+    : ''
 
-              <div>
-                <p className="text-xs text-gray-500">Quotation</p>
-                <p className="mt-1 font-medium text-gray-900 dark:text-white">
-                  {quotationData.quotation.quotation_number}
-                </p>
-              </div>
-
-              <div>
-                <p className="text-xs text-gray-500">Quotation total</p>
-                <p className="mt-1 font-medium text-gray-900 dark:text-white">
-                  {formatNpr(quotationData.quotation.total_amount_paisa)}
-                </p>
-              </div>
+  if (loadingQuotations) {
+    return (
+      <div role="status" aria-label="Loading accepted quotations" className="min-h-[32rem]">
+        {showSkeleton && (
+          <div className="grid gap-6 lg:grid-cols-3">
+            <div className="space-y-6 lg:col-span-2">
+              <Skeleton className="h-40 rounded-xl" />
+              <Skeleton className="h-72 rounded-xl" />
             </div>
-          </section>
+            <Skeleton className="h-72 rounded-xl" />
+          </div>
+        )}
+      </div>
+    )
+  }
 
-          <section className="overflow-hidden rounded-xl border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-900">
-            <div className="border-b border-gray-200 p-5 dark:border-gray-700">
-              <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
-                Select machines and quantities
-              </h2>
-              <p className="mt-1 text-sm text-gray-500">
-                Choose how many units to include in this order. You can create
-                another order later for the remaining quantities.
-              </p>
-            </div>
+  if (quotationsError) {
+    return (
+      <ErrorMessage
+        title="Unable to load the form"
+        message={quotationsError}
+        onRetry={() => setQuotationsReload((key) => key + 1)}
+      />
+    )
+  }
 
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead className="bg-gray-50 text-gray-600 dark:bg-gray-800 dark:text-gray-300">
-                  <tr>
-                    <th className="px-4 py-3">Machine</th>
-                    <th className="px-4 py-3">Quoted</th>
-                    <th className="px-4 py-3">Already ordered</th>
-                    <th className="px-4 py-3">Remaining</th>
-                    <th className="px-4 py-3">Unit price</th>
-                    <th className="px-4 py-3">Order quantity</th>
-                  </tr>
-                </thead>
+  return (
+    <form onSubmit={handleSubmit}>
+      <div className="grid items-start gap-6 lg:grid-cols-3">
+        {/* Main column */}
+        <div className="space-y-6 lg:col-span-2">
+          <section className="rounded-xl border border-line bg-card p-5 shadow-sm sm:p-6">
+            <h2 className="text-base font-semibold text-fg">Accepted quotation</h2>
+            <p className="mt-1 text-sm text-fg-muted">Only accepted quotations can be converted into orders.</p>
 
-                <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
-                  {quotationData.items.map((item) => {
-                    const quantity = quantities[item.quotation_item_id] ?? 0;
-
-                    return (
-                      <tr key={item.quotation_item_id}>
-                        <td className="px-4 py-4">
-                          <p className="font-medium text-gray-900 dark:text-white">
-                            {item.current_machine_name}
-                          </p>
-                          <p className="text-xs text-gray-500">
-                            {item.model_number}
-                          </p>
-                          <p className="mt-1 text-xs text-gray-500">
-                            {item.description}
-                          </p>
-                        </td>
-
-                        <td className="px-4 py-4">
-                          {item.quoted_quantity}
-                        </td>
-
-                        <td className="px-4 py-4">
-                          {item.ordered_quantity}
-                        </td>
-
-                        <td className="px-4 py-4 font-semibold">
-                          {item.remaining_quantity}
-                        </td>
-
-                        <td className="whitespace-nowrap px-4 py-4">
-                          {formatNpr(item.unit_price_paisa)}
-                        </td>
-
-                        <td className="px-4 py-4">
-                          <input
-                            type="number"
-                            min={0}
-                            max={item.remaining_quantity}
-                            step={1}
-                            disabled={
-                              item.remaining_quantity === 0 || submitting
-                            }
-                            value={quantity}
-                            onChange={(event) =>
-                              updateQuantity(
-                                item,
-                                Number(event.target.value)
-                              )
-                            }
-                            className="w-24 rounded-lg border border-gray-300 bg-white px-3 py-2 dark:border-gray-700 dark:bg-gray-900"
-                          />
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+            <div className="mt-5">
+              <Select
+                label="Quotation"
+                value={quotationId}
+                onChange={(event) => setQuotationId(event.target.value)}
+                disabled={submitting}
+                placeholder="Choose a quotation"
+                options={(quotations ?? []).map((quotation) => ({
+                  value: String(quotation.id),
+                  label: `${quotation.quotation_number} — ${quotation.company_name || quotation.customer_name}`,
+                }))}
+              />
             </div>
 
-            {quotationData.items.every(
-              (item) => item.remaining_quantity === 0
-            ) && (
-              <p className="p-5 text-sm text-amber-600">
-                All quantities in this quotation have already been ordered.
-              </p>
+            {quotations && quotations.length === 0 && (
+              <div
+                role="status"
+                className="mt-4 flex items-start gap-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200"
+              >
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                <p>No accepted quotations are currently available.</p>
+              </div>
             )}
           </section>
 
-          <section className="rounded-xl border border-gray-200 bg-white p-5 dark:border-gray-700 dark:bg-gray-900">
-            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
+          {loadingItems && (
+            <div role="status" aria-label="Loading quotation items">
+              <Skeleton className="h-72 rounded-xl" />
+            </div>
+          )}
+
+          {itemsError && (
+            <ErrorMessage
+              title="Unable to load the quotation items"
+              message={itemsError}
+              onRetry={() => setItemsReload((key) => key + 1)}
+            />
+          )}
+
+          {quotationData && !loadingItems && (
+            <section
+              aria-labelledby="order-items-heading"
+              className="rounded-xl border border-line bg-card p-5 shadow-sm sm:p-6"
+            >
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h2 id="order-items-heading" className="text-base font-semibold text-fg">
+                    Machines and quantities
+                  </h2>
+                  <p className="mt-1 text-sm text-fg-muted">
+                    Choose how many units to include in this order. You can create another order later for the
+                    remaining quantities.
+                  </p>
+                </div>
+
+                {!allOrdered && (
+                  <Button type="button" variant="secondary" size="sm" onClick={selectAllRemaining} disabled={submitting}>
+                    Order all remaining
+                  </Button>
+                )}
+              </div>
+
+              {allOrdered && (
+                <div
+                  role="status"
+                  className="mt-4 flex items-start gap-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200"
+                >
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                  <p>All quantities in this quotation have already been ordered.</p>
+                </div>
+              )}
+
+              <div className="mt-5">
+                <RecordTable
+                  caption="Quotation items"
+                  columns={columns}
+                  rows={quotationData.items}
+                  getKey={(item) => item.quotation_item_id}
+                />
+              </div>
+            </section>
+          )}
+        </div>
+
+        {/* Side column */}
+        <aside className="lg:sticky lg:top-24">
+          <section
+            aria-labelledby="order-summary-heading"
+            className="rounded-xl border border-line border-t-4 border-t-brand-red bg-card p-5 shadow-sm"
+          >
+            <h2 id="order-summary-heading" className="text-sm font-semibold text-fg">
               Order summary
             </h2>
 
-            <div className="mt-4 flex items-center justify-between">
-              <span className="text-sm text-gray-500">
-                Selected machine quantity
-              </span>
-              <span className="font-semibold text-gray-900 dark:text-white">
-                {selectedItems.reduce(
-                  (total, item) => total + item.quantity,
-                  0
-                )}
-              </span>
-            </div>
+            {quotationData ? (
+              <dl className="mt-4 space-y-3 text-sm">
+                <div>
+                  <dt className="text-xs text-fg-muted">Customer</dt>
+                  <dd className="mt-0.5 font-medium text-fg">{customerName}</dd>
+                </div>
 
-            <div className="mt-3 flex items-center justify-between">
-              <span className="text-sm text-gray-500">
-                Selected subtotal before quotation discount/tax allocation
-              </span>
-              <span className="text-lg font-bold text-gray-900 dark:text-white">
-                {formatNpr(selectedSubtotal)}
-              </span>
-            </div>
+                <div>
+                  <dt className="text-xs text-fg-muted">Quotation</dt>
+                  <dd className="mt-0.5 font-mono font-medium text-fg">
+                    {quotationData.quotation.quotation_number}
+                  </dd>
+                </div>
 
-            <p className="mt-3 text-xs text-gray-500">
-              The backend calculates the final order discount, tax and total
-              using the original quotation allocation.
+                <div className="flex justify-between gap-4 border-t border-line pt-3">
+                  <dt className="text-fg-muted">Quotation total</dt>
+                  <dd className="font-medium tabular-nums text-fg">
+                    {formatOrderAmount(quotationData.quotation.total_amount_paisa)}
+                  </dd>
+                </div>
+
+                <div className="flex justify-between gap-4">
+                  <dt className="text-fg-muted">Machines selected</dt>
+                  <dd className="font-medium tabular-nums text-fg">{selectedQuantity}</dd>
+                </div>
+
+                <div className="flex items-baseline justify-between gap-4 border-t border-line pt-3">
+                  <dt className="font-semibold text-fg">Selected subtotal</dt>
+                  <dd className="text-xl font-extrabold tabular-nums text-accent">
+                    {formatOrderAmount(selectedSubtotal)}
+                  </dd>
+                </div>
+              </dl>
+            ) : (
+              <div className="mt-4 rounded-lg bg-surface-alt p-4 text-center">
+                <PackageOpen className="mx-auto h-8 w-8 text-fg-muted" aria-hidden="true" />
+                <p className="mt-2 text-sm text-fg-muted">Choose a quotation to see the order details here.</p>
+              </div>
+            )}
+
+            <p className="mt-4 text-xs leading-5 text-fg-muted">
+              The subtotal is before any quotation discount or tax. The server works out the final order discount,
+              tax and total from the original quotation.
             </p>
+
+            {error && (
+              <p
+                role="alert"
+                className="mt-4 rounded-lg border border-danger-line bg-danger-bg px-3 py-2 text-sm text-danger"
+              >
+                {error}
+              </p>
+            )}
+
+            <div className="mt-5 flex flex-col gap-2">
+              <Button
+                type="submit"
+                size="lg"
+                fullWidth
+                loading={submitting}
+                loadingText="Creating order..."
+                disabled={loadingItems || !quotationData || selectedItems.length === 0}
+              >
+                Create order
+              </Button>
+
+              <Button
+                type="button"
+                variant="secondary"
+                fullWidth
+                disabled={submitting}
+                onClick={() => navigate('/admin/orders')}
+              >
+                Cancel
+              </Button>
+            </div>
           </section>
-        </>
-      )}
-
-      {error && (
-        <div className="rounded-lg bg-red-50 p-4 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">
-          {error}
-        </div>
-      )}
-
-      <div className="flex flex-wrap justify-end gap-3">
-        <button
-          type="button"
-          onClick={() => navigate("/admin/orders")}
-          className="rounded-lg border border-gray-300 px-5 py-2.5 font-semibold text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800"
-        >
-          Cancel
-        </button>
-
-        <button
-          type="submit"
-          disabled={
-            submitting ||
-            loadingItems ||
-            !quotationData ||
-            selectedItems.length === 0
-          }
-          className="rounded-lg bg-[#C31C2A] px-5 py-2.5 font-semibold text-white hover:bg-[#A31C28] disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          {submitting ? "Creating order..." : "Create order"}
-        </button>
+        </aside>
       </div>
     </form>
-  );
+  )
 }

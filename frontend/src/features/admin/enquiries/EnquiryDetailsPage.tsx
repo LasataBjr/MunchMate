@@ -21,6 +21,7 @@ import {
   getAdminEnquiryById,
   updateAdminEnquiryStatus,
 } from "../../../services/api/enquiries.api";
+import { usePageTitle } from '../../../utils/usePageTitle';
 
 import type {
   AdminEnquiryDetails,
@@ -145,6 +146,7 @@ function InfoItem({
 }
 
 function EnquiryDetailsPage() {
+  usePageTitle("Enquiry details");
   const { id } = useParams<{ id: string }>();
 
   const [enquiry, setEnquiry] = useState<AdminEnquiryDetails | null>(null);

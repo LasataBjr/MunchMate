@@ -10,6 +10,7 @@ import Skeleton from "../../../components/ui/Skeleton";
 import { useDelayedVisible } from "../../../hooks/useDelayedVisible";
 import { createStaff, getStaffRoles } from "../../../services/api/staff.api";
 import { getApiErrorMessage } from "../../../utils/getApiErrorMessage";
+import { usePageTitle } from '../../../utils/usePageTitle';
 
 import StaffForm from "./components/StaffForm";
 
@@ -20,6 +21,7 @@ import type {
 } from "./types/staff.types";
 
 function CreateStaffPage() {
+  usePageTitle("Create staff account");
   const navigate = useNavigate();
 
   const [roles, setRoles] = useState<StaffRole[]>([]);

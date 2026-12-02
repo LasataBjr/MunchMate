@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { Plus, Search } from "lucide-react";
 
 import { getAdminInstallations } from "../../../services/api/installations.api";
+import { usePageTitle } from '../../../utils/usePageTitle';
 
 import type {
   Installation,
@@ -39,6 +40,7 @@ function formatDate(value: string | null) {
 }
 
 export default function InstallationsPage() {
+  usePageTitle("Installations");
   const [installations, setInstallations] = useState<Installation[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");

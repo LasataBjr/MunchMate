@@ -24,6 +24,7 @@ import {
   updateStaffStatus,
 } from "../../../services/api/staff.api";
 import { getApiErrorMessage } from "../../../utils/getApiErrorMessage";
+import { usePageTitle } from '../../../utils/usePageTitle';
 
 import StaffFilters from "./components/StaffFilters";
 import StaffTable from "./components/StaffTable";
@@ -34,6 +35,7 @@ import type {
 } from "./types/staff.types";
 
 function StaffPage() {
+  usePageTitle("Staff management");
   const navigate = useNavigate();
   const location = useLocation();
 

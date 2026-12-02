@@ -6,6 +6,7 @@ import ErrorMessage from '../../../components/ui/ErrorMessage'
 import Skeleton from '../../../components/ui/Skeleton'
 import { useDelayedVisible } from '../../../hooks/useDelayedVisible'
 import { getAdminDashboard } from '../../../services/api/dashboard.api'
+import { usePageTitle } from '../../../utils/usePageTitle';
 
 import type { AdminDashboardData } from './types/dashboard.types'
 
@@ -17,6 +18,7 @@ import QuickActions from './components/QuickActions'
 import RecentOrders from './components/RecentOrders'
 
 export default function AdminDashboardPage() {
+  usePageTitle("Admin dashboard");
   const { user } = useAuth()
 
   const [dashboard, setDashboard] = useState<AdminDashboardData | null>(null)

@@ -11,6 +11,7 @@ import { useDelayedVisible } from '../../../hooks/useDelayedVisible'
 import { getAdminMachines } from '../../../services/api/machines.api'
 import { getAdminQuotationById, updateAdminQuotation } from '../../../services/api/quotations.api'
 import { getApiErrorMessage } from '../../../utils/getApiErrorMessage'
+import { usePageTitle } from '../../../utils/usePageTitle';
 
 import QuotationForm from './components/QuotationForm'
 import QuotationStatusBadge from './components/QuotationStatusBadge'
@@ -22,6 +23,7 @@ import type {
 } from './types/quotation.types'
 
 export default function EditQuotationPage() {
+  usePageTitle("Edit quotation");
   const { id } = useParams()
   const navigate = useNavigate()
 

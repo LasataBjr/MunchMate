@@ -1,77 +1,130 @@
-import type { AdminOrder, OrderStatus } from "../types/order.types";
+import { useState } from 'react'
+import { CheckCircle2, Play, XCircle } from 'lucide-react'
+
+import Button from '../../../../components/ui/Button'
+import ConfirmDialog from '../../../../components/ui/ConfirmDialog'
+
+import type { AdminOrder, OrderStatus } from '../types/order.types'
 
 interface Props {
-  order: AdminOrder;
-  loading: boolean;
-  onStatusChange: (status: OrderStatus) => void;
+  order: AdminOrder
+  loading: boolean
+  // Must throw an Error with a readable message when the update fails
+  onStatusChange: (status: OrderStatus) => Promise<void>
 }
 
-export default function OrderStatusActions({
-  order,
-  loading,
-  onStatusChange,
-}: Props) {
-  const buttonClass =
-    "rounded-lg px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50";
+export default function OrderStatusActions({ order, loading, onStatusChange }: Props) {
+  const [error, setError] = useState<string | null>(null)
+  const [confirmCancel, setConfirmCancel] = useState(false)
 
   const canCancel =
-    (order.status === "confirmed" || order.status === "processing") &&
-    order.payment_status === "unpaid";
+    (order.status === 'confirmed' || order.status === 'processing') &&
+    order.payment_status === 'unpaid'
+
+  const fullyDelivered = order.fulfillment_status === 'delivered'
+
+  async function run(status: OrderStatus): Promise<boolean> {
+    setError(null)
+
+    try {
+      await onStatusChange(status)
+      return true
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to update the order. Please try again.')
+      return false
+    }
+  }
+
+  async function handleCancel() {
+    const ok = await run('cancelled')
+    if (ok) setConfirmCancel(false)
+  }
+
+  if (order.status === 'completed') {
+    return (
+      <p className="flex items-center gap-2 text-sm font-medium text-success">
+        <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+        This order is completed. No further actions are available.
+      </p>
+    )
+  }
+
+  if (order.status === 'cancelled') {
+    return (
+      <p className="flex items-center gap-2 text-sm font-medium text-fg-muted">
+        <XCircle className="h-4 w-4" aria-hidden="true" />
+        This order has been cancelled. No further actions are available.
+      </p>
+    )
+  }
 
   return (
-    <div className="flex flex-wrap gap-2">
-      {order.status === "confirmed" && (
-        <button
-          disabled={loading}
-          onClick={() => onStatusChange("processing")}
-          className={`${buttonClass} bg-blue-600 hover:bg-blue-700`}
-        >
-          Start processing
-        </button>
-      )}
+    <div>
+      <div className="flex flex-wrap gap-2">
+        {order.status === 'confirmed' && (
+          <Button disabled={loading} loading={loading} onClick={() => void run('processing')}>
+            <Play className="h-4 w-4" aria-hidden="true" />
+            Start processing
+          </Button>
+        )}
 
-      {order.status === "processing" && (
-        <button
-          disabled={loading || order.fulfillment_status !== "delivered"}
-          onClick={() => onStatusChange("completed")}
-          title={
-            order.fulfillment_status !== "delivered"
-              ? "Order must be fully delivered before completion"
-              : ""
-          }
-          className={`${buttonClass} bg-green-600 hover:bg-green-700`}
-        >
-          Mark completed
-        </button>
-      )}
+        {order.status === 'processing' && (
+          <Button
+            disabled={loading || !fullyDelivered}
+            loading={loading}
+            onClick={() => void run('completed')}
+          >
+            <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+            Mark completed
+          </Button>
+        )}
 
-      {canCancel && (
-        <button
-          disabled={loading}
-          onClick={() => {
-            const confirmed = window.confirm(
-              "Are you sure you want to cancel this order?"
-            );
+        {canCancel && (
+          <Button
+            variant="danger"
+            disabled={loading}
+            onClick={() => {
+              setError(null)
+              setConfirmCancel(true)
+            }}
+          >
+            <XCircle className="h-4 w-4" aria-hidden="true" />
+            Cancel order
+          </Button>
+        )}
+      </div>
 
-            if (confirmed) onStatusChange("cancelled");
-          }}
-          className={`${buttonClass} bg-red-600 hover:bg-red-700`}
-        >
-          Cancel order
-        </button>
-      )}
-
-      {order.status === "completed" && (
-        <p className="text-sm font-medium text-green-600">
-          This order is completed.
+      {order.status === 'processing' && !fullyDelivered && (
+        <p className="mt-3 text-sm text-fg-muted">
+          The order can be marked completed once every machine has been delivered.
         </p>
       )}
 
-      {order.status === "cancelled" && (
-        <p className="text-sm font-medium text-red-600">
-          This order has been cancelled.
+      {!canCancel && (
+        <p className="mt-3 text-sm text-fg-muted">An order can only be cancelled while it is unpaid.</p>
+      )}
+
+      {error && !confirmCancel && (
+        <p
+          role="alert"
+          className="mt-4 rounded-lg border border-danger-line bg-danger-bg px-4 py-3 text-sm text-danger"
+        >
+          {error}
         </p>
       )}
+
+      <ConfirmDialog
+        open={confirmCancel}
+        tone="danger"
+        title="Cancel this order?"
+        description={`Order ${order.order_number} will be cancelled. This cannot be undone.`}
+        confirmLabel="Cancel order"
+        loadingLabel="Cancelling..."
+        loading={loading}
+        error={error}
+        onConfirm={() => void handleCancel()}
+        onCancel={() => setConfirmCancel(false)}
+      />
     </div>
-  );
+  )
 }

@@ -1,64 +1,96 @@
+import { ChevronDown, Search, X } from 'lucide-react'
 
-import { Search } from "lucide-react";
-
-import type { AdminPaymentStatus } from "../types/payment.types";
+import Button from '../../../../components/ui/Button'
+import FilterChips from '../../../../components/ui/FilterChips'
+import { fieldClass } from '../../../../components/ui/fieldStyles'
+import {
+  paymentStatusFilters,
+  paymentStatusLabels,
+  providerFilterLabels,
+  providerFilters,
+  type PaymentStatusFilter,
+  type ProviderFilter,
+} from '../paymentStatus'
 
 interface Props {
-  search: string;
-  status: string;
-  provider: string;
-  onSearchChange: (value: string) => void;
-  onStatusChange: (value: string) => void;
-  onProviderChange: (value: string) => void;
+  search: string
+  status: PaymentStatusFilter
+  provider: ProviderFilter
+  counts: Record<PaymentStatusFilter, number>
+  onSearchChange: (value: string) => void
+  onStatusChange: (value: PaymentStatusFilter) => void
+  onProviderChange: (value: ProviderFilter) => void
+  onClear: () => void
 }
 
 export default function PaymentFilters({
   search,
   status,
   provider,
+  counts,
   onSearchChange,
   onStatusChange,
   onProviderChange,
+  onClear,
 }: Props) {
-  return (
-    <div className="grid gap-3 rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-900 md:grid-cols-3">
-      <div className="relative">
-        <Search
-          size={18}
-          className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
-        />
+  const hasFilters = Boolean(search) || status !== 'all' || provider !== 'all'
 
-        <input
-          value={search}
-          onChange={(event) => onSearchChange(event.target.value)}
-          placeholder="Search payment, order, customer..."
-          className="w-full rounded-lg border border-gray-300 bg-white py-2.5 pl-10 pr-3 text-sm text-gray-900 outline-none focus:border-[#C31C2A] dark:border-gray-700 dark:bg-gray-950 dark:text-white"
-        />
+  return (
+    <div
+      role="search"
+      className="flex flex-col gap-3 rounded-xl border border-line bg-card p-3 shadow-sm"
+    >
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+        <div className="relative sm:max-w-sm sm:flex-1">
+          <Search
+            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-fg-muted"
+            aria-hidden="true"
+          />
+          <input
+            type="search"
+            value={search}
+            onChange={(event) => onSearchChange(event.target.value)}
+            placeholder="Search payment, order, customer or reference"
+            aria-label="Search payments"
+            className={`${fieldClass(false)} pl-9`}
+          />
+        </div>
+
+        <div className="relative sm:w-52">
+          <select
+            value={provider}
+            onChange={(event) => onProviderChange(event.target.value as ProviderFilter)}
+            aria-label="Filter by provider"
+            className={`${fieldClass(false)} appearance-none pr-9`}
+          >
+            {providerFilters.map((filter) => (
+              <option key={filter} value={filter}>
+                {providerFilterLabels[filter]}
+              </option>
+            ))}
+          </select>
+          <ChevronDown
+            className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-fg-muted"
+            aria-hidden="true"
+          />
+        </div>
+
+        {hasFilters && (
+          <Button variant="ghost" size="sm" onClick={onClear} className="sm:ml-auto">
+            <X className="h-4 w-4" aria-hidden="true" />
+            Clear filters
+          </Button>
+        )}
       </div>
 
-      <select
+      <FilterChips
+        label="Filter payments by status"
+        options={paymentStatusFilters}
+        labels={paymentStatusLabels}
+        counts={counts}
         value={status}
-        onChange={(event) => onStatusChange(event.target.value)}
-        className="rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none focus:border-[#C31C2A] dark:border-gray-700 dark:bg-gray-950 dark:text-white"
-      >
-        <option value="all">All payment statuses</option>
-        <option value="pending">Pending</option>
-        <option value="successful">Successful</option>
-        <option value="failed">Failed</option>
-        <option value="expired">Expired</option>
-      </select>
-
-      <select
-        value={provider}
-        onChange={(event) => onProviderChange(event.target.value)}
-        className="rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none focus:border-[#C31C2A] dark:border-gray-700 dark:bg-gray-950 dark:text-white"
-      >
-        <option value="all">All providers</option>
-        <option value="fonepay">Fonepay</option>
-        <option value="development_simulator">
-          Development simulator
-        </option>
-      </select>
+        onChange={onStatusChange}
+      />
     </div>
-  );
+  )
 }

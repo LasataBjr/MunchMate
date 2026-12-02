@@ -1,30 +1,29 @@
-import { Link } from "react-router-dom";
-import { ArrowLeft } from "lucide-react";
+import { Link } from 'react-router-dom'
+import { ArrowLeft } from 'lucide-react'
 
-import CreateOrderForm from "./components/CreateOrderForm";
+import CreateOrderForm from './components/CreateOrderForm'
+import { usePageTitle } from '../../../utils/usePageTitle';
 
 export default function AdminCreateOrderPage() {
+  usePageTitle("Create order");
   return (
-    <div className="space-y-6">
-      <div>
-        <Link
-          to="/admin/orders"
-          className="inline-flex items-center gap-2 text-sm font-medium text-gray-500 hover:text-[#C31C2A]"
-        >
-          <ArrowLeft size={16} />
-          Back to orders
-        </Link>
+    <div>
+      <Link
+        to="/admin/orders"
+        className="inline-flex items-center gap-2 text-sm font-medium text-fg-muted transition-colors hover:text-accent"
+      >
+        <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+        Orders
+      </Link>
 
-        <h1 className="mt-4 text-2xl font-bold text-gray-900 dark:text-white">
-          Create order
-        </h1>
-
-        <p className="mt-1 text-sm text-gray-500">
-          Create an order from an accepted customer quotation.
-        </p>
+      <div className="mt-4">
+        <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">Create order</h1>
+        <p className="mt-1 text-sm text-fg-muted">Create an order from an accepted customer quotation.</p>
       </div>
 
-      <CreateOrderForm />
+      <div className="mt-8">
+        <CreateOrderForm />
+      </div>
     </div>
-  );
+  )
 }

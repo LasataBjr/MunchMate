@@ -13,6 +13,7 @@ import {
   updateStaff,
 } from "../../../services/api/staff.api";
 import { getApiErrorMessage } from "../../../utils/getApiErrorMessage";
+import { usePageTitle } from '../../../utils/usePageTitle';
 
 import StaffForm from "./components/StaffForm";
 
@@ -24,6 +25,7 @@ import type {
 } from "./types/staff.types";
 
 function EditStaffPage() {
+  usePageTitle("Edit staff account");
   const navigate = useNavigate();
   const { id } = useParams<{ id: string }>();
 

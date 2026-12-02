@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
 
+import { usePageTitle } from '../../../utils/usePageTitle';
 import Container from '../../../components/layout/Container'
 import Button from '../../../components/ui/Button'
+import { Boxes } from 'lucide-react'
+import PageHeader from '../../../components/layout/PageHeader'
 import { getMachineCategories, getMachines } from '../../../services/api/machines.api'
 
 import type { Machine, MachineCategory } from './types/machine.types'
@@ -11,6 +14,7 @@ import MachineFilters from './components/MachineFilters'
 import MachineGrid from './components/MachineGrid'
 
 function MachineCatalogPage() {
+  usePageTitle("Vending machine catalogue");
   const [machines, setMachines] = useState<Machine[]>([])
   const [categories, setCategories] = useState<MachineCategory[]>([])
 
@@ -75,17 +79,13 @@ function MachineCatalogPage() {
 
   return (
     <>
-      {/* Header band, same style as the Contact page */}
-      <div className="border-b border-line bg-gradient-to-b from-surface-alt to-surface">
-        <Container className="py-10 sm:py-14">
-          <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">
-            Vending machine <span className="text-accent">catalogue</span>
-          </h1>
-          <p className="mt-3 max-w-2xl text-fg-muted">
-            Explore our vending machines and find the right model for your business.
-          </p>
-        </Container>
-      </div>
+     
+      <PageHeader
+        align="left"
+        icon={Boxes}
+        title={<>Vending machine <span className="text-accent">catalogue</span></>}
+        description="Explore our vending machines and find the right model for your business."
+      />
 
       <Container className="py-8 sm:py-10">
         {/* Compact toolbar */}

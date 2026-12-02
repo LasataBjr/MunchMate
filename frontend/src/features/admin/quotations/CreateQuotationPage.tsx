@@ -9,6 +9,7 @@ import { getAdminEnquiries } from '../../../services/api/enquiries.api'
 import { getAdminMachines } from '../../../services/api/machines.api'
 import { createAdminQuotation } from '../../../services/api/quotations.api'
 import { getApiErrorMessage } from '../../../utils/getApiErrorMessage'
+import { usePageTitle } from '../../../utils/usePageTitle';
 
 import QuotationForm from './components/QuotationForm'
 
@@ -19,6 +20,7 @@ import type {
 } from './types/quotation.types'
 
 export default function CreateQuotationPage() {
+  usePageTitle("Create quotation");
   const navigate = useNavigate()
 
   const [enquiries, setEnquiries] = useState<QuotationEnquiryOption[]>([])

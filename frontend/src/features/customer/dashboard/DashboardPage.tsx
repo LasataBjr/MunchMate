@@ -21,6 +21,7 @@ import { getMyOrders } from '../../../services/api/orders.api'
 import { getMyQuotations } from '../../../services/api/quotations.api'
 import { parseDbDate } from '../../../utils/formatDate'
 import { formatOrderAmount } from '../../../utils/orderFormatters'
+import { usePageTitle } from '../../../utils/usePageTitle';
 
 import type { MyEnquiryListItem } from '../../public/enquiries/types/enquiry.types'
 import type { MyOrderListItem } from '../orders/types/order.types'
@@ -42,6 +43,7 @@ const quickActions = [
 ]
 
 export default function DashboardPage() {
+  usePageTitle("Customer Dashboard");
   const { user } = useAuth()
 
   // null means "not loaded" (or this one request failed)

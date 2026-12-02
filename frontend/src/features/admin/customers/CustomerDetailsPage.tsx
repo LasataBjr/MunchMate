@@ -30,6 +30,7 @@ import { getApiErrorMessage } from '../../../utils/getApiErrorMessage'
 import { formatDate } from '../../../utils/formatDate'
 import { formatNpr } from '../../../utils/formatPrice'
 import { getRecordStatus } from '../../../utils/recordStatus'
+import { usePageTitle } from '../../../utils/usePageTitle';
 import { getAdminCustomerById } from '../../../services/api/customers.api'
 
 import type { AdminCustomerDetails } from './types/customer.types'
@@ -116,6 +117,7 @@ function InfoRow({
 }
 
 function CustomerDetailsPage() {
+  usePageTitle("Customer details");
   const { id } = useParams()
 
   const [customer, setCustomer] = useState<AdminCustomerDetails | null>(null)

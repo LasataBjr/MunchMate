@@ -6,6 +6,7 @@ import { ArrowLeft, CalendarClock, CheckCircle, Play, Save } from "lucide-react"
 import Button from "../../../components/ui/Button";
 import Input from "../../../components/ui/Input";
 import StatusBadge from "../../../components/ui/StatusBadge";
+import { usePageTitle } from '../../../utils/usePageTitle';
 
 import {
   getAdminInstallations,
@@ -22,7 +23,6 @@ import {
 } from "../../../services/api/deliveries.api";
 
 import type { InstallationDetails } from "./types/installation.types";
-
 import type { AdminDeliveryItem } from "../deliveries/types/delivery.types";
 
 interface AvailableInstallationItem {
@@ -66,6 +66,7 @@ function toDateTimeLocal(value: string | null) {
 }
 
 export default function InstallationDetailsPage() {
+  usePageTitle("Installation details");
   const { id } = useParams<{ id: string }>();
 
   const [installation, setInstallation] =

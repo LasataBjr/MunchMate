@@ -26,8 +26,10 @@ import type {
 import { getQuotationStatus } from './quotationStatus'
 import { formatPaisa } from '../../../utils/quotationFormatters'
 import { formatDate } from '../../../utils/formatDate'
+import { usePageTitle } from '../../../utils/usePageTitle';
 
 function MyQuotationDetailsPage() {
+  usePageTitle("Quotation details");
   const { id } = useParams<{ id: string }>()
 
   const [quotation, setQuotation] =

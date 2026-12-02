@@ -10,6 +10,7 @@ import FilterChips from '../../../components/ui/FilterChips'
 import Skeleton from '../../../components/ui/Skeleton'
 import { useDelayedVisible } from '../../../hooks/useDelayedVisible'
 import { getMyDeliveries } from '../../../services/api/deliveries.api'
+import { usePageTitle } from '../../../utils/usePageTitle';
 
 import type { MyDeliveryListItem } from './types/delivery.types'
 import DeliveryCard from './components/DeliveryCard'
@@ -22,6 +23,7 @@ import {
 const filters = Object.keys(deliveryFilterLabels) as DeliveryFilter[]
 
 export default function MyDeliveriesPage() {
+  usePageTitle("My deliveries");
   const [deliveries, setDeliveries] = useState<MyDeliveryListItem[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [refreshing, setRefreshing] = useState(false)

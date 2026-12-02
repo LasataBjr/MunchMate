@@ -11,6 +11,7 @@ import StatusBadge from "../../../components/ui/StatusBadge";
 import { useDelayedVisible } from "../../../hooks/useDelayedVisible";
 import { getAdminStaffById } from "../../../services/api/staff.api";
 import { getApiErrorMessage } from "../../../utils/getApiErrorMessage";
+import { usePageTitle } from '../../../utils/usePageTitle';
 
 import type { StaffMember } from "./types/staff.types";
 
@@ -26,6 +27,7 @@ function formatDate(value: string) {
 }
 
 function StaffDetailsPage() {
+  usePageTitle("Staff details");
   const navigate = useNavigate();
   const { id } = useParams<{ id: string }>();
   const staffId = Number(id);

@@ -8,6 +8,7 @@ import Skeleton from '../../../components/ui/Skeleton'
 import { useDelayedVisible } from '../../../hooks/useDelayedVisible'
 import { createMachine, getMachineCategories, uploadMachineImages, } from '../../../services/api/machines.api'
 import { getApiErrorMessage } from '../../../utils/getApiErrorMessage'
+import { usePageTitle } from '../../../utils/usePageTitle';
 
 import MachineModelForm from './components/MachineModelForm'
 
@@ -15,6 +16,7 @@ import type { MachineCategory } from '../../public/machine-catalog/types/machine
 import type { MachinePayload } from '../../../services/api/machines.api'
 
 function CreateMachineModelPage() {
+  usePageTitle("Add machine model");
   const navigate = useNavigate()
 
   const [categories, setCategories] = useState<MachineCategory[]>([])

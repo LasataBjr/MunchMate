@@ -31,6 +31,7 @@ import {
 import { formatDateTime, toDateTimeLocal } from '../../../utils/formatDate'
 import { getApiErrorMessage } from '../../../utils/getApiErrorMessage'
 import { getRecordStatus } from '../../../utils/recordStatus'
+import { usePageTitle } from '../../../utils/usePageTitle';
 
 import type { AdminDeliveryDetails } from './types/delivery.types'
 
@@ -40,6 +41,7 @@ import DeliveryStatusBadge from './components/DeliveryStatusBadge'
 import { canEditBeforeDispatch, deliverySteps, getDeliveryProgress } from './deliveryStatus'
 
 export default function AdminDeliveryDetailsPage() {
+  usePageTitle("Delivery details");
   const { id } = useParams<{ id: string }>()
 
   const deliveryId = Number(id)

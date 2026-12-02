@@ -9,12 +9,14 @@ import StatusBadge from '../../../components/ui/StatusBadge'
 import { useDelayedVisible } from '../../../hooks/useDelayedVisible'
 import { getMyDeliveryById } from '../../../services/api/deliveries.api'
 import { formatDate } from '../../../utils/formatDate'
+import { usePageTitle } from '../../../utils/usePageTitle';
 
 import type { MyDeliveryDetails } from './types/delivery.types'
 import { getDeliveryStatus } from './deliveryStatus'
 import DeliveryItemCard from './components/DeliveryItemCard'
 
 export default function DeliveryDetailsPage() {
+  usePageTitle("My Delivery Details");
   const { id } = useParams<{ id: string }>()
 
   const [delivery, setDelivery] = useState<MyDeliveryDetails | null>(null)

@@ -14,6 +14,7 @@ import { useDelayedVisible } from '../../../hooks/useDelayedVisible'
 import { getAdminQuotations } from '../../../services/api/quotations.api'
 import { formatDate } from '../../../utils/formatDate'
 import { formatPaisa } from '../../../utils/quotationFormatters'
+import { usePageTitle } from '../../../utils/usePageTitle';
 
 import type { AdminQuotation, QuotationStatus } from './types/quotation.types'
 import QuotationStatusBadge from './components/QuotationStatusBadge'
@@ -77,6 +78,7 @@ const columns: RecordColumn<AdminQuotation>[] = [
 ]
 
 export default function QuotationListPage() {
+  usePageTitle("Quotations");
   // null means "not loaded yet"
   const [quotations, setQuotations] = useState<AdminQuotation[] | null>(null)
   const [error, setError] = useState('')

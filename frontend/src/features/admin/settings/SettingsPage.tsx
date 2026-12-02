@@ -1,12 +1,14 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import axios from "axios";
-import { Building2, Settings2, Save } from "lucide-react";
+import { Bell, Building2, Save } from "lucide-react";
 
 import Button from "../../../components/ui/Button";
 import ErrorMessage from "../../../components/ui/ErrorMessage";
 import { usePageTitle } from "../../../utils/usePageTitle";
 import { useBusinessSettings } from "../../../app/providers/BusinessSettingsContext";
+import { requestFCMToken } from "../../../lib/firebase";
+import { registerNotificationToken } from "../../../services/api/notification.api";
 
 import SettingsSection from "./components/SettingsSection";
 import BusinessInformationForm from "./components/BusinessInformationForm";
@@ -33,6 +35,8 @@ function SettingsPage() {
 
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+
+  const [notificationLoading, setNotificationLoading] = useState(false);
 
   // Load settings from the backend.
   const loadSettings = useCallback(async () => {
@@ -87,6 +91,39 @@ function SettingsPage() {
 
   //   setSuccess("");
   // }
+
+  async function handleEnableNotifications() {
+    try {
+      setNotificationLoading(true);
+      setError("");
+      setSuccess("");
+
+      // Generate a browser FCM token.
+      const token = await requestFCMToken();
+
+      // Register the token with our backend.
+      const response = await registerNotificationToken(token);
+
+      setSuccess(
+        response.message ?? "Browser notifications enabled successfully."
+      );
+    } catch (err) {
+      if (axios.isAxiosError(err)) {
+        setError(
+          err.response?.data?.message ??
+            "Unable to register browser notifications."
+        );
+      } else {
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Something went wrong while enabling notifications."
+        );
+      }
+    } finally {
+      setNotificationLoading(false);
+    }
+  }
 
   // Save settings and synchronize shared business information.
   async function handleSave(event: FormEvent<HTMLFormElement>) {
@@ -220,6 +257,41 @@ function SettingsPage() {
           </Button>
         </div>
       </form>
+
+      {/* Browser notification settings */}
+      <SettingsSection
+        title="Browser notifications"
+        description="Receive alerts when new customer messages arrive."
+      >
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-3">
+            <div className="rounded-lg bg-hover p-3">
+              <Bell className="h-5 w-5 text-fg" aria-hidden="true" />
+            </div>
+
+            <div>
+              <h3 className="font-medium text-fg">
+                Enable admin notifications
+              </h3>
+
+              <p className="mt-1 text-sm text-fg-muted">
+                Allow this browser to receive MunchMate push notifications.
+              </p>
+            </div>
+          </div>
+
+          <Button
+            type="button"
+            loading={notificationLoading}
+            loadingText="Enabling..."
+            onClick={handleEnableNotifications}
+          >
+            <Bell className="h-4 w-4" aria-hidden="true" />
+            Enable notifications
+          </Button>
+        </div>
+      </SettingsSection>
+
 
       {/* Password changes are independent of general settings. */}
       <ChangePasswordForm />

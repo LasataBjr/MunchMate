@@ -9,6 +9,7 @@ import ErrorMessage from '../../../components/ui/ErrorMessage'
 import Skeleton from '../../../components/ui/Skeleton'
 import StatusBadge from '../../../components/ui/StatusBadge'
 import { useDelayedVisible } from '../../../hooks/useDelayedVisible'
+import { usePageTitle } from '../../../utils/usePageTitle';
 import {
   getAdminMachineById,
   getMachineCategories,
@@ -28,6 +29,7 @@ import type {
 import type { MachinePayload } from '../../../services/api/machines.api'
 
 function EditMachineModelPage() {
+  usePageTitle("Edit machine model");
   const navigate = useNavigate()
   const { id } = useParams()
 

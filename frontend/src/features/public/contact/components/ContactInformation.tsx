@@ -1,39 +1,70 @@
-import { ArrowRight, Clock, Mail, MapPin, Phone } from 'lucide-react'
-import { Link } from 'react-router-dom'
-import { buttonStyles } from '../../../../components/ui/Button'
-import { siteInfo } from '../../../../config/site'
 
-const rows = [
-  { icon: MapPin, title: 'Location', value: siteInfo.address, href: undefined },
-  {
-    icon: Phone,
-    title: 'Phone',
-    value: siteInfo.phone,
-    href: siteInfo.phone ? `tel:${siteInfo.phone.replace(/\s/g, '')}` : undefined,
-  },
-  {
-    icon: Mail,
-    title: 'Email',
-    value: siteInfo.email,
-    href: siteInfo.email ? `mailto:${siteInfo.email}` : undefined,
-  },
-  { icon: Clock, title: 'Opening hours', value: siteInfo.hours, href: undefined },
-].filter((row) => row.value)
+import { ArrowRight, Clock, Mail, MapPin, Phone } from "lucide-react";
+import { Link } from "react-router-dom";
+
+import { buttonStyles } from "../../../../components/ui/Button";
+import { useBusinessSettings } from "../../../../app/providers/BusinessSettingsContext";
+import { siteInfo } from "../../../../config/site";
 
 function ContactInformation() {
+  const { business, loading, error } = useBusinessSettings();
+
+  const rows = [
+    {
+      icon: MapPin,
+      title: "Location",
+      value: business?.business_address ?? "",
+      href: undefined,
+    },
+    {
+      icon: Phone,
+      title: "Phone",
+      value: business?.business_phone ?? "",
+      href: business?.business_phone
+        ? `tel:${business.business_phone.replace(/\s/g, "")}`
+        : undefined,
+    },
+    {
+      icon: Mail,
+      title: "Email",
+      value: business?.business_email ?? "",
+      href: business?.business_email
+        ? `mailto:${business.business_email}`
+        : undefined,
+    },
+    {
+      icon: Clock,
+      title: "Opening hours",
+      value: siteInfo.hours,
+      href: undefined,
+    },
+  ].filter((row) => row.value);
+
   return (
     <section aria-labelledby="contact-info-heading">
       <h2 id="contact-info-heading" className="text-xl font-semibold text-fg">
         Contact information
       </h2>
 
-      {rows.length === 0 && (
+      {loading && (
+        <p className="mt-4 text-sm text-fg-muted">
+          Loading contact information...
+        </p>
+      )}
+
+      {!loading && error && (
+        <p role="alert" className="mt-4 text-sm text-danger">
+          Contact information is temporarily unavailable.
+        </p>
+      )}
+
+      {!loading && !error && rows.length === 0 && (
         <p className="mt-2 text-sm leading-6 text-fg-muted">
           Our contact details will be added soon.
         </p>
       )}
 
-      {rows.length > 0 && (
+      {!loading && !error && rows.length > 0 && (
         <ul className="mt-6 space-y-3">
           {rows.map(({ icon: Icon, title, value, href }) => (
             <li
@@ -68,14 +99,14 @@ function ContactInformation() {
 
         <Link
           to="/machines"
-          className={`${buttonStyles({ variant: 'secondary', size: 'sm' })} mt-4`}
+          className={`${buttonStyles({ variant: "secondary", size: "sm" })} mt-4`}
         >
           Browse machines
           <ArrowRight className="h-4 w-4" aria-hidden="true" />
         </Link>
       </div>
     </section>
-  )
+  );
 }
 
 export default ContactInformation;

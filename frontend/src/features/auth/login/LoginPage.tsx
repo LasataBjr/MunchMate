@@ -10,9 +10,11 @@ import Button from '../../../components/ui/Button'
 import Input from '../../../components/ui/Input'
 import PasswordInput from '../../../components/ui/PasswordInput'
 import { siteInfo } from '../../../config/site'
+import { usePageTitle } from '../../../utils/usePageTitle'
 
 
 function LoginPage() {
+  usePageTitle("Log in");
   const { login } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()

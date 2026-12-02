@@ -8,6 +8,7 @@ import ErrorMessage from '../../../components/ui/ErrorMessage'
 import FilterChips from '../../../components/ui/FilterChips'
 import Skeleton from '../../../components/ui/Skeleton'
 import { getMyQuotations } from '../../../services/api/quotations.api'
+import { usePageTitle } from '../../../utils/usePageTitle';
 
 import type { MyQuotationListItem } from './types/quotation.types'
 import QuotationCard from './components/QuotationCard'
@@ -21,6 +22,7 @@ import {
 const filters = Object.keys(quotationFilterLabels) as QuotationFilter[]
 
 function MyQuotationsPage() {
+  usePageTitle("My quotations");
   // null means "not loaded yet"
   const [quotations, setQuotations] = useState<MyQuotationListItem[] | null>(null)
   const [error, setError] = useState<string | null>(null)

@@ -2,8 +2,10 @@ import { Link } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
 
 import DeliveryForm from './components/DeliveryForm'
+import { usePageTitle } from '../../../utils/usePageTitle';
 
 export default function AdminCreateDeliveryPage() {
+  usePageTitle("Create delivery");
   return (
     <div>
       <Link

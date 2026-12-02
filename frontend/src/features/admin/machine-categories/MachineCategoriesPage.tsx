@@ -21,6 +21,7 @@ import StatusBadge from '../../../components/ui/StatusBadge'
 import Textarea from '../../../components/ui/Textarea'
 import { fieldClass } from '../../../components/ui/fieldStyles'
 import { useDelayedVisible } from '../../../hooks/useDelayedVisible'
+import { usePageTitle } from '../../../utils/usePageTitle';
 
 import {
   createMachineCategory,
@@ -85,6 +86,7 @@ function SummaryCard({
 }
 
 function MachineCategoriesPage() {
+  usePageTitle("Machine categories");
   const [categories, setCategories] = useState<MachineCategory[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [pageError, setPageError] = useState('')

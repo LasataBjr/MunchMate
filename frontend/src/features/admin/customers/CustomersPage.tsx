@@ -18,6 +18,7 @@ import SummaryCard from "../../../components/ui/SummaryCard";
 
 import { useDelayedVisible } from "../../../hooks/useDelayedVisible";
 import { getApiErrorMessage } from "../../../utils/getApiErrorMessage";
+import { usePageTitle } from '../../../utils/usePageTitle';
 import { getAdminCustomers } from "../../../services/api/customers.api";
 
 import type { AdminCustomer } from "./types/customer.types";
@@ -26,6 +27,7 @@ import CustomersTable from "./components/CustomersTable";
 
 
 function CustomersPage() {
+  usePageTitle("Customers");
   const navigate = useNavigate();
 
   const [customers, setCustomers] = useState<AdminCustomer[]>([]);

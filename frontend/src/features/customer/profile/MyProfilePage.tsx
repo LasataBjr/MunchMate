@@ -30,6 +30,7 @@ import Skeleton from '../../../components/ui/Skeleton'
 import StatusBadge from '../../../components/ui/StatusBadge'
 import { useDelayedVisible } from '../../../hooks/useDelayedVisible'
 import { formatDate } from '../../../utils/formatDate'
+import { usePageTitle } from '../../../utils/usePageTitle';
 
 type ProfileFormData = {
   name: string
@@ -101,6 +102,7 @@ function FormSuccess({ children }: { children: string }) {
 }
 
 export default function MyProfilePage() {
+  usePageTitle("My profile");
   const navigate = useNavigate()
 
   const [profile, setProfile] = useState<CustomerProfile | null>(null)

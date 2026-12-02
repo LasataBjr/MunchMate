@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import axios from 'axios'
 import { ChevronRight, FileText, QrCode, SearchX, Truck } from 'lucide-react'
 
+import { usePageTitle } from '../../../utils/usePageTitle';
 import Container from '../../../components/layout/Container'
 import { buttonStyles } from '../../../components/ui/Button'
 import { getMachineById } from '../../../services/api/machines.api'
@@ -55,6 +56,7 @@ function buildGalleryImages(machine: Machine): GalleryImage[] {
 }
 
 function MachineDetailsPage() {
+  usePageTitle("Machine details");
   const { machineId } = useParams()
 
   const [machine, setMachine] = useState<Machine | null>(null)

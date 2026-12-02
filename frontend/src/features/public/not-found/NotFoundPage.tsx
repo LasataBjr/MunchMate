@@ -1,8 +1,10 @@
 
 import { Link, useNavigate } from "react-router-dom";
 import { ArrowLeft, Home, SearchX } from "lucide-react";
+import { usePageTitle } from '../../../utils/usePageTitle';
 
 function NotFoundPage() {
+  usePageTitle("Page Not Found");
   const navigate = useNavigate();
 
   return (

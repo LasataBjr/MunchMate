@@ -7,6 +7,7 @@ import EmptyState from '../../../components/ui/EmptyState'
 import ErrorMessage from '../../../components/ui/ErrorMessage'
 import Skeleton from '../../../components/ui/Skeleton'
 import { getMyEnquiries } from '../../../services/api/enquiries.api'
+import { usePageTitle } from '../../../utils/usePageTitle';
 
 import type { MyEnquiryListItem } from '../../public/enquiries/types/enquiry.types'
 import EnquiryCard from './components/EnquiryCard'
@@ -15,6 +16,7 @@ import { filterLabels, matchesFilter, type EnquiryFilter } from './enquiryStatus
 const filters = Object.keys(filterLabels) as EnquiryFilter[]
 
 function MyEnquiriesPage() {
+  usePageTitle("My enquiries");
   // null means "not loaded yet"
   const [enquiries, setEnquiries] = useState<MyEnquiryListItem[] | null>(null)
   const [error, setError] = useState<string | null>(null)

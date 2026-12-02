@@ -9,6 +9,7 @@ import Skeleton from '../../../components/ui/Skeleton'
 import SummaryCard from '../../../components/ui/SummaryCard'
 import { useDelayedVisible } from '../../../hooks/useDelayedVisible'
 import { getAdminDeliveries } from '../../../services/api/deliveries.api'
+import { usePageTitle } from '../../../utils/usePageTitle';
 
 import type { AdminDelivery } from './types/delivery.types'
 
@@ -17,6 +18,7 @@ import DeliveryFilters from './components/DeliveryFilters'
 import { deliveryFilters, type DeliveryStatusFilter } from './deliveryStatus'
 
 export default function AdminDeliveriesPage() {
+  usePageTitle("Deliveries");
   // null means "not loaded yet"
   const [deliveries, setDeliveries] = useState<AdminDelivery[] | null>(null)
   const [error, setError] = useState('')

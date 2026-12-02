@@ -20,6 +20,7 @@ import Skeleton from '../../../components/ui/Skeleton'
 import StatusBadge from '../../../components/ui/StatusBadge'
 import { getMyEnquiryById } from '../../../services/api/enquiries.api'
 import { formatDateTime } from '../../../utils/formatDate'
+import { usePageTitle } from '../../../utils/usePageTitle';
 
 import type { MyEnquiryDetailsResponse } from '../../public/enquiries/types/enquiry.types'
 import EnquiryTimeline from './components/EnquiryTimeline'
@@ -63,6 +64,8 @@ function NextStepCard({ status }: { status: string }) {
 }
 
 function MyEnquiryDetailsPage() {
+  usePageTitle("My Enquiry Details");
+
   const { id } = useParams<{ id: string }>()
   const validId = Boolean(id && /^\d+$/.test(id) && Number(id) > 0)
 

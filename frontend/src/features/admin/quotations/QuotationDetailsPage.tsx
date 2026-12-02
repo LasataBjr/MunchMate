@@ -25,6 +25,7 @@ import { getAdminQuotationById, sendAdminQuotation } from '../../../services/api
 import { getApiErrorMessage } from '../../../utils/getApiErrorMessage'
 import { formatDate, formatDateTime } from '../../../utils/formatDate'
 import { formatPaisa } from '../../../utils/quotationFormatters'
+import { usePageTitle } from '../../../utils/usePageTitle';
 
 import type { AdminQuotation } from './types/quotation.types'
 import QuotationItemsTable from './components/QuotationItemsTable'
@@ -40,6 +41,7 @@ const statusHints: Record<string, string> = {
 }
 
 export default function QuotationDetailsPage() {
+  usePageTitle("Quotation details");
   const { id } = useParams()
 
   const quotationId = Number(id)
