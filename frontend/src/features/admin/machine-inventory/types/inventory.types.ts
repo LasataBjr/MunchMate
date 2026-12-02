@@ -16,7 +16,9 @@ export interface Warehouse {
 
 export interface WarehouseResponse {
   success: boolean;
-  warehouse: Warehouse | null;
+  count: number;
+  warehouses: Warehouse[];
+  warehouse?: Warehouse | null;
 }
 
 export interface WarehousePayload {

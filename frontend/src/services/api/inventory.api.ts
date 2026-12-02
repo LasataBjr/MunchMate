@@ -11,7 +11,7 @@ import type {
   AddInventoryMachineResponse,
 } from "../../features/admin/machine-inventory/types/inventory.types";
 
-export async function getWarehouse() {
+export async function getWarehouses() {
   const response = await api.get<WarehouseResponse>(
     "/inventory/warehouse"
   );

@@ -41,3 +41,18 @@ export function daysUntil(value: string): number | null {
   if (Number.isNaN(date.getTime())) return null
   return Math.ceil((date.getTime() - Date.now()) / 86_400_000)
 }
+
+// Value for <input type="datetime-local">, in the browser's own time zone.
+export function toDateTimeLocal(value: string | null): string {
+  if (!value) return ''
+
+  const date = parseDbDate(value)
+  if (Number.isNaN(date.getTime())) return ''
+
+  const pad = (number: number) => String(number).padStart(2, '0')
+
+  return (
+    `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}` +
+    `T${pad(date.getHours())}:${pad(date.getMinutes())}`
+  )
+}

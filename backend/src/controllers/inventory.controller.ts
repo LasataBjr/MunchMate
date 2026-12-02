@@ -1,7 +1,7 @@
 import type { Request, Response } from "express";
 
 import {
-  getWarehouse,
+  getWarehouses,
   createWarehouse,
   addMachineToInventory,
   getInventory,
@@ -17,18 +17,22 @@ import {
 // GET /api/inventory/warehouse
 export function getWarehouseController(req: Request, res: Response) {
   try {
-    const warehouse = getWarehouse();
+    const warehouses = getWarehouses();
 
     return res.status(200).json({
       success: true,
-      warehouse,
-    });
+      count: warehouses.length,
+      warehouses,
+
+      // Temporary compatibility with the existing frontend.
+      warehouse: warehouses[0] ?? null
+    });    
   } catch (error) {
-    console.error("Get warehouse error:", error);
+    console.error("Get warehouses error:", error);
 
     return res.status(500).json({
       success: false,
-      message: "Failed to retrieve warehouse",
+      message: "Failed to retrieve warehouses",
     });
   }
 }

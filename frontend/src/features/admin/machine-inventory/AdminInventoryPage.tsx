@@ -6,9 +6,10 @@ import EmptyState from '../../../components/ui/EmptyState'
 import ErrorMessage from '../../../components/ui/ErrorMessage'
 import Skeleton from '../../../components/ui/Skeleton'
 import { useDelayedVisible } from '../../../hooks/useDelayedVisible'
+import { usePageTitle } from '../../../utils/usePageTitle';
 
 import {
-  getWarehouse,
+  getWarehouses,
   getInventory,
   getInventorySummary,
 } from '../../../services/api/inventory.api'
@@ -19,7 +20,6 @@ import type {
   Warehouse,
   InventoryMachine,
   InventorySummaryItem, 
-  InventoryStatus
 } from './types/inventory.types'
 
 import { inventoryFilters, type InventoryStatusFilter } from './components/inventoryStatus'
@@ -31,8 +31,9 @@ import InventoryTable from './components/InventoryTable'
 import WarehouseSection from './components/WarehouseSection'
 
 export default function AdminInventoryPage() {
-  const [warehouse, setWarehouse] = useState<Warehouse | null>(null)
-  const [inventory, setInventory] = useState<InventoryMachine[]>([])
+  usePageTitle("Inventory");
+  const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
+  const [inventory, setInventory] = useState<InventoryMachine[]>([]);
   const [summary, setSummary] = useState<InventorySummaryItem[]>([])
   const [machines, setMachines] = useState<AdminMachine[]>([])
 
@@ -50,13 +51,13 @@ export default function AdminInventoryPage() {
 
       const [warehouseResponse, inventoryResponse, summaryResponse, machinesResponse] =
         await Promise.all([
-          getWarehouse(),
+          getWarehouses(),
           getInventory(),
           getInventorySummary(),
           getAdminMachines(),
         ])
 
-      setWarehouse(warehouseResponse.warehouse)
+      setWarehouses(warehouseResponse.warehouses)
       setInventory(inventoryResponse.inventory)
       setSummary(summaryResponse.summary)
       setMachines(machinesResponse.machines)
@@ -118,7 +119,7 @@ export default function AdminInventoryPage() {
   }
 
   function handleWarehouseCreated(createdWarehouse: Warehouse) {
-    setWarehouse(createdWarehouse)
+    setWarehouses((prev) => [...prev, createdWarehouse])
   }
 
   // First load only. A refresh keeps everything on screen.
@@ -182,10 +183,10 @@ export default function AdminInventoryPage() {
 
             <InventorySummary summary={summary} />
 
-            <WarehouseSection warehouse={warehouse} onCreated={handleWarehouseCreated} />
+            <WarehouseSection warehouses={warehouses} onCreated={handleWarehouseCreated} />
 
             {/* Register physical machine */}
-            {warehouse?.is_active === 1 && (
+            {warehouses.some((warehouse) => warehouse.is_active === 1) && (
               <AddInventoryMachineForm
                 machines={machines}
                 onAdded={handleMachineAdded}
@@ -199,7 +200,7 @@ export default function AdminInventoryPage() {
                 icon={<Boxes className="h-7 w-7" aria-hidden="true" />}
                 title="No machines in inventory"
                 message={
-                  warehouse?.is_active === 1
+                  warehouses.some((warehouse) => warehouse.is_active === 1)
                     ? 'Register your first machine using the form above.'
                     : 'Create and activate a warehouse, then register your machines.'
                 }

@@ -1,30 +1,26 @@
 
 import { db } from "../database/connection.js";
 
-// WAREHOUSE: The client currently has only one warehouse
+// WAREHOUSE: Get all warehouses, including inactive ones
+export function getWarehouses() {
+  return db.prepare(`SELECT * FROM warehouses ORDER BY id ASC`).all() ?? null;
+}
+
+// Temporary backward compatibility for any existing code that still expects a single warehouse
 export function getWarehouse() {
-  return db.prepare(`SELECT * FROM warehouses ORDER BY id ASC LIMIT 1`).get() ?? null;
+  return getWarehouses()[0] ?? null;
 }
 
 export function createWarehouse(name: string, address: string) {
   const transaction = db.transaction(() => {
-    const existing = db.prepare(`
-      SELECT id FROM warehouses LIMIT 1
-    `).get();
+    const result = db.prepare(`INSERT INTO warehouses (name, address) VALUES (?, ?)`).run(name.trim(), address.trim());
 
-    if (existing) {
-      return { success: false, code: "WAREHOUSE_ALREADY_EXISTS" } as const;
-    }
-
-    const result = db.prepare(`
-      INSERT INTO warehouses (name, address)
-      VALUES (?, ?)
-    `).run(name.trim(), address.trim());
+    const warehouse = db.prepare(`SELECT * FROM warehouses WHERE id = ?`).get(result.lastInsertRowid);
 
     return {
       success: true,
-      warehouse: db.prepare(`SELECT * FROM warehouses WHERE id = ?`).get(result.lastInsertRowid),
-    } as const;
+      warehouse,
+    } 
   });
 
   return transaction();
