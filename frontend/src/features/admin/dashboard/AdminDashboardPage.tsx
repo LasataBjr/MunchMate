@@ -16,6 +16,7 @@ import InventoryOverview from './components/InventoryOverview'
 import NeedsAttention from './components/NeedsAttention'
 import QuickActions from './components/QuickActions'
 import RecentOrders from './components/RecentOrders'
+import RecentContactMessages from './components/RecentContactMessages'
 
 export default function AdminDashboardPage() {
   usePageTitle("Admin dashboard");
@@ -152,6 +153,7 @@ export default function AdminDashboardPage() {
           <div className="grid items-start gap-6 lg:grid-cols-3">
             <div className="lg:col-span-2">
               <RecentOrders orders={dashboard.recent_orders} />
+               <RecentContactMessages />
             </div>
 
             <div className="space-y-6">

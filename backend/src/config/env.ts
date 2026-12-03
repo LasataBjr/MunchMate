@@ -1,11 +1,10 @@
-// Loads .env and validates variables using Zod
+
 import dotenv from "dotenv";
-import { z } from "zod"; 
+import { z } from "zod";
 
 // Load variables from .env
 dotenv.config();
 
-// Define the expected environment variables
 const envSchema = z.object({
   PORT: z.coerce.number().int().positive().default(5000),
 
@@ -14,7 +13,19 @@ const envSchema = z.object({
     .default("development"),
 
   DB_PATH: z.string().min(1, "Database path is required"),
-  JWT_SECRET: z.string().min(32, "JWT secret must be at least 32 characters"), //JWT is not the password but a proof that the backend previously authenticated the user
+
+  JWT_SECRET: z
+    .string()
+    .min(32, "JWT secret must be at least 32 characters"),
+
+  FIREBASE_SERVICE_ACCOUNT_PATH: z.string().min(1).optional(),
+
+  // Gmail SMTP configuration
+  SMTP_HOST: z.string().default("smtp.gmail.com"),
+  SMTP_PORT: z.coerce.number().int().positive().default(587),
+  SMTP_USER: z.string().email().optional(),
+  SMTP_PASS: z.string().optional(),
+  CONTACT_NOTIFICATION_EMAIL: z.string().email().optional(),
 });
 
 // Validate environment variables
@@ -26,5 +37,4 @@ if (!parsedEnv.success) {
   process.exit(1);
 }
 
-// Export validated configuration
 export const env = parsedEnv.data;

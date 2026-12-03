@@ -60,6 +60,7 @@ import CreateStaffPage from "../features/admin/staff/CreateStaffPage";
 import EditStaffPage from "../features/admin/staff/EditStaffPage";
 import StaffDetailsPage from "../features/admin/staff/StaffDetailsPage";
 import SettingsPage from "../features/admin/settings/SettingsPage";
+import ContactMessagesPage from "../features/admin/contact/ContactMessagePage";
 
 export const router = createBrowserRouter([
   {
@@ -138,6 +139,9 @@ export const router = createBrowserRouter([
           { path: "orders/:id", element: <AdminOrderDetailsPage /> },
 
           { path: "payments", element: <AdminPaymentsPage /> },
+
+          { path: "contact-messages", element: <ContactMessagesPage /> },
+
 
           { path: "deliveries", element: <AdminDeliveriesPage /> },
           { path: "deliveries/create", element: <AdminCreateDeliveryPage /> },
