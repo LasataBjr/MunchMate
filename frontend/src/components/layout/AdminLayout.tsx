@@ -25,6 +25,7 @@ import {
   Wrench,
   X,
   Tags,
+  Mail
 } from 'lucide-react'
 
 import Logo from '../common/Logo'
@@ -53,6 +54,12 @@ const groups = [
       { to: '/admin/quotations', label: 'Quotations', icon: FileText },
       { to: '/admin/orders', label: 'Orders', icon: Package },
       { to: '/admin/payments', label: 'Payments', icon: CreditCard },
+    ],
+  },
+  {
+    label: 'Communication',
+    links: [
+      { to: '/admin/contact-messages', label: 'Contact Messages', icon: Mail },
     ],
   },
   {

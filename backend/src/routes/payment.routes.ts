@@ -3,8 +3,10 @@ import { Router } from "express";
 import {
   checkFonepayPaymentStatusController,
   getAdminPaymentsController,
+  getCustomerPaymentsController,
   initiatePaymentController,
   initiateFonepayPaymentController,
+  getCustomerPaymentQrController,
   simulatePaymentController,
 } from "../controllers/payment.controller.js";
 import { requireAuth } from "../middleware/auth.middleware.js";
@@ -18,11 +20,16 @@ router.get("/admin", requireAuth, requireRole("Admin"), getAdminPaymentsControll
 // Customer-only payment initiation
 router.post("/orders/:orderId/initiate", requireAuth, requireRole("Customer"), initiatePaymentController);
 
+// Customer-only payment history
+router.get("/my", requireAuth, requireRole("Customer"), getCustomerPaymentsController);
 // Customer-only Fonepay Dynamic QR initiation
 router.post("/orders/:orderId/fonepay", requireAuth, requireRole("Customer"), initiateFonepayPaymentController);
 
 // Customer-only Fonepay status verification.
 router.post("/:paymentId/check-status", requireAuth, requireRole("Customer"), checkFonepayPaymentStatusController);
+
+// Customer-only retrieval of an existing Fonepay QR
+router.get("/:paymentId/qr", requireAuth, requireRole("Customer"), getCustomerPaymentQrController);
 
 // Development-only simulator so it is not applicable to production
 router.post("/:paymentId/simulate", (req, res, next) => {

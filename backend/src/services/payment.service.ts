@@ -2,6 +2,7 @@
 import { randomBytes } from "node:crypto";
 import { db } from "../database/connection.js";
 import { checkFonepayStatus, createFonepayPrn, generateFonepayQr, } from "./providers/fonepay.provider.js";
+import { reserveOrderInventory } from "./inventory.service.js";
 
 type PaymentMethod = "qr" | "mobile_banking";
 type FonepayInitiationResult =
@@ -34,6 +35,11 @@ type Payment = {
   status: string;
   provider_reference: string;
   initiated_at: string;
+};
+
+type FonepayPayment = Payment & {
+  qr_message: string | null;
+  qr_status: string;
 };
 
 type PaymentInitiationResult =
@@ -77,8 +83,8 @@ export function initiatePayment(orderId: number, customerId: number, paymentMeth
 
     const existingPayment = db.prepare(`
       SELECT id, order_id, provider, payment_method, amount_paisa,
-             currency, status, provider_reference, initiated_at
-      FROM payments
+            currency, status, provider_reference, initiated_at
+            FROM payments
       WHERE order_id = ? AND status = 'pending'
     `).get(order.id) as Payment | undefined;
 
@@ -130,10 +136,7 @@ export function initiatePayment(orderId: number, customerId: number, paymentMeth
 }
 
 // Initiate a Fonepay payment returns the payment details and QR code if successful
-export async function initiateFonepayPayment(
-  orderId: number,
-  customerId: number
-): Promise<FonepayInitiationResult> {
+export async function initiateFonepayPayment(orderId: number, customerId: number): Promise<FonepayInitiationResult> {
   const transaction = db.transaction(() => {
     const order = db.prepare(`
       SELECT id, total_amount_paisa, payment_status, status, order_number
@@ -167,11 +170,12 @@ export async function initiateFonepayPayment(
     }
 
     const existing = db.prepare(`
-      SELECT id, order_id, provider, payment_method, amount_paisa,
-             currency, status, provider_reference, initiated_at, qr_message
-      FROM payments
-      WHERE order_id = ? AND status = 'pending'
-    `).get(order.id) as (Payment & { qr_message: string | null }) | undefined;
+        SELECT id, order_id, provider, payment_method, amount_paisa,
+         currency, status, provider_reference, initiated_at,
+         qr_message, qr_status
+        FROM payments
+        WHERE order_id = ? AND status = 'pending'
+      `).get(order.id) as FonepayPayment | undefined;
 
     if (existing) {
       if (existing.provider !== "fonepay") {
@@ -192,7 +196,10 @@ export async function initiateFonepayPayment(
       return {
         success: true,
         payment: existing,
-        qrMessage: existing.qr_message,
+        qrMessage:
+          existing.qr_status === "created"
+            ? existing.qr_message
+            : null,
         reused: true,
       } as const;
     }
@@ -202,9 +209,9 @@ export async function initiateFonepayPayment(
     const result = db.prepare(`
       INSERT INTO payments (
         order_id, provider, payment_method, amount_paisa,
-        currency, status, provider_reference
+        currency, status, provider_reference, qr_status, qr_attempted_at
       )
-      VALUES (?, 'fonepay', 'qr', ?, 'NPR', 'pending', ?)
+      VALUES (?, 'fonepay', 'qr', ?, 'NPR', 'pending', ?, 'requesting', CURRENT_TIMESTAMP)
     `).run(order.id, order.total_amount_paisa, prn);
 
     db.prepare(`
@@ -215,12 +222,9 @@ export async function initiateFonepayPayment(
 
     const payment = db.prepare(`
       SELECT id, order_id, provider, payment_method, amount_paisa,
-             currency, status, provider_reference, initiated_at, qr_message
-      FROM payments
-      WHERE id = ?
-    `).get(result.lastInsertRowid) as Payment & {
-      qr_message: string | null;
-    };
+             currency, status, provider_reference, initiated_at, qr_message, qr_status
+      FROM payments WHERE id = ?
+    `).get(result.lastInsertRowid) as FonepayPayment;
 
     return {
       success: true,
@@ -252,24 +256,28 @@ export async function initiateFonepayPayment(
     );
 
    const qrUpdate = db.prepare(`
-    UPDATE payments
-    SET qr_message = ?
-    WHERE id = ? AND status = 'pending' AND provider = 'fonepay'
+      UPDATE payments
+      SET
+        qr_message = ?,
+        qr_status = 'created',
+        qr_created_at = CURRENT_TIMESTAMP,
+        qr_error_code = NULL,
+        qr_error_at = NULL
+      WHERE id = ?
+        AND status = 'pending'
+        AND provider = 'fonepay'
+        AND qr_status = 'requesting'
     `).run(qr.qrMessage, created.payment.id);
 
     if (qrUpdate.changes !== 1) {
-    throw new Error("Could not save Fonepay QR code");
+      throw new Error("Could not save Fonepay QR code");
     }
 
-    const updatedPayment = db.prepare(`
-      SELECT id, order_id, provider, payment_method, amount_paisa,
-             currency, status, provider_reference, initiated_at, qr_message
-      FROM payments
-      WHERE id = ?
-    `).get(created.payment.id) as Payment & {
-      qr_message: string | null;
-    };
-    if (!updatedPayment || !updatedPayment.qr_message) {
+    const updatedPayment = db.prepare(`SELECT id, order_id, provider, 
+      payment_method, amount_paisa, currency, status, provider_reference, initiated_at, qr_message, qr_status
+      FROM payments WHERE id = ?`).get(created.payment.id) as FonepayPayment | undefined;
+    
+    if (!updatedPayment || !updatedPayment.qr_message){
       throw new Error("Fonepay QR code was not saved");
     }
 
@@ -279,9 +287,27 @@ export async function initiateFonepayPayment(
       qrMessage: qr.qrMessage,
       reused: false,
     };
-  } catch {
-    // Keep the payment pending. Fonepay may have received the request
-    // even if our server did not receive its response.
+  } catch (error) {
+    db.prepare(`
+      UPDATE payments
+      SET
+        qr_status = 'unknown',
+        qr_error_code = 'QR_GENERATION_UNCERTAIN',
+        qr_error_at = CURRENT_TIMESTAMP
+      WHERE id = ?
+        AND provider = 'fonepay'
+        AND status = 'pending'
+        AND qr_status = 'requesting'
+    `).run(created.payment.id);
+
+   if (process.env.NODE_ENV === "development") {
+      console.error(
+        "[Fonepay QR generation failed]",
+        error instanceof Error ? error.message : "Unknown error"
+      );
+    }
+
+    // Keep the payment pending because Fonepay may have received the request.
     return {
       success: false,
       code: "PAYMENT_ALREADY_PROCESSING",
@@ -311,7 +337,12 @@ type FonepayStatusCheckResult =
         | "PAYMENT_STATE_CONFLICT";
     };
 
-export async function checkFonepayPaymentStatus(paymentId: number, customerId: number): Promise<FonepayStatusCheckResult> {
+
+
+export async function checkFonepayPaymentStatus(
+  paymentId: number,
+  customerId: number
+): Promise<FonepayStatusCheckResult> {
   const payment = db.prepare(`
     SELECT
       p.id,
@@ -352,7 +383,40 @@ export async function checkFonepayPaymentStatus(paymentId: number, customerId: n
     return { success: false, code: "PAYMENT_PROVIDER_INVALID" };
   }
 
+  // Attempt inventory reservation separately from payment confirmation.
+  // This is safe to retry because the inventory service prevents duplicates.
+  const tryReserveInventory = () => {
+    try {
+      const reservation = reserveOrderInventory(payment.order_id);
+
+      if (!reservation.success) {
+        console.warn(
+          "[Payment confirmed but inventory was not reserved]",
+          {
+            orderId: payment.order_id,
+            code: reservation.code,
+          }
+        );
+      }
+    } catch (inventoryError) {
+      console.error(
+        "[Payment confirmed but inventory reservation failed]",
+        {
+          orderId: payment.order_id,
+          error:
+            inventoryError instanceof Error
+              ? inventoryError.message
+              : "Unknown error",
+        }
+      );
+    }
+  };
+
+  // Payment may already have been confirmed by an earlier status check.
+  // Retry inventory reservation without contacting Fonepay again.
   if (payment.status === "successful") {
+    tryReserveInventory();
+
     return {
       success: true,
       paymentStatus: "successful",
@@ -401,7 +465,6 @@ export async function checkFonepayPaymentStatus(paymentId: number, customerId: n
     payment.provider_reference
   );
 
-  // Fonepay says the payment is still pending.
   if (providerResult.paymentStatus === "pending") {
     return {
       success: true,
@@ -425,12 +488,15 @@ export async function checkFonepayPaymentStatus(paymentId: number, customerId: n
     };
   }
 
+  // Only update payment and order here.
+  // Do NOT reserve inventory inside this transaction.
   const transaction = db.transaction(() => {
     const current = db.prepare(`
       SELECT
         p.status,
         p.amount_paisa,
         p.currency,
+        p.provider_transaction_id,
         o.total_amount_paisa,
         o.payment_status AS order_payment_status,
         o.status AS order_status
@@ -442,6 +508,7 @@ export async function checkFonepayPaymentStatus(paymentId: number, customerId: n
           status: string;
           amount_paisa: number;
           currency: string;
+          provider_transaction_id: string | null;
           total_amount_paisa: number;
           order_payment_status: string;
           order_status: string;
@@ -450,6 +517,18 @@ export async function checkFonepayPaymentStatus(paymentId: number, customerId: n
 
     if (!current) {
       return { success: false, code: "PAYMENT_NOT_FOUND" } as const;
+    }
+
+    // Another request may have confirmed this payment first.
+    if (current.status === "successful") {
+      return {
+        success: true,
+        paymentStatus: "successful",
+        paymentId: payment.id,
+        orderId: payment.order_id,
+        transactionId: current.provider_transaction_id,
+        alreadyProcessed: true,
+      } as const;
     }
 
     if (current.status !== "pending") {
@@ -510,7 +589,15 @@ export async function checkFonepayPaymentStatus(paymentId: number, customerId: n
   });
 
   try {
-    return transaction();
+    // This call commits the payment and order updates first.
+    const result = transaction();
+
+    // Reserve stock only after the payment transaction has committed.
+    if (result.success && result.paymentStatus === "successful") {
+      tryReserveInventory();
+    }
+
+    return result;
   } catch (error) {
     if (
       error instanceof Error &&
@@ -526,6 +613,7 @@ export async function checkFonepayPaymentStatus(paymentId: number, customerId: n
   }
 }
 
+
 // Simulate a payment for development purposes only
 type SimulationResult =
   | { success: true; payment: object; order_payment_status: string }
@@ -540,7 +628,10 @@ type SimulationResult =
         | "PAYMENT_AMOUNT_MISMATCH";
     };
 
+
 export function simulatePayment(paymentId: number, customerId: number, outcome: SimulationOutcome): SimulationResult {
+  let confirmedOrderId: number | null = null;
+
   const transaction = db.transaction(() => {
     const payment = db.prepare(`
       SELECT
@@ -624,6 +715,11 @@ export function simulatePayment(paymentId: number, customerId: number, outcome: 
       throw new Error("PAYMENT_STATE_CONFLICT");
     }
 
+    // Reserve inventory only after a successful simulated payment.
+    if (outcome === "successful") {
+      confirmedOrderId = payment.order_id;
+    }
+
     const updatedPayment = db.prepare(`
       SELECT id, order_id, provider, payment_method, amount_paisa,
              currency, status, provider_reference,
@@ -640,8 +736,33 @@ export function simulatePayment(paymentId: number, customerId: number, outcome: 
     } as const;
   });
 
-  return transaction();
+  const result = transaction();
+
+  // Reserve inventory only after the payment transaction commits.
+  if (result.success && confirmedOrderId !== null) {
+    try {
+      const reservation = reserveOrderInventory(confirmedOrderId);
+
+      if (!reservation.success) {
+        console.warn("[Simulated payment confirmed but inventory was not reserved]", {
+          orderId: confirmedOrderId,
+          code: reservation.code,
+        });
+      }
+    } catch (inventoryError) {
+      console.error("[Simulated payment confirmed but inventory reservation failed]", {
+        orderId: confirmedOrderId,
+        error:
+          inventoryError instanceof Error
+            ? inventoryError.message
+            : "Unknown error",
+      });
+    }
+  }
+
+  return result;
 }
+
 
 // Get the most recent 100 payments for admin view
 export function getAdminPayments() {
@@ -651,6 +772,7 @@ export function getAdminPayments() {
       p.order_id,
       o.order_number,
       c.name AS customer_name,
+      c.email AS customer_email,
       p.provider,
       p.payment_method,
       p.amount_paisa,
@@ -660,11 +782,147 @@ export function getAdminPayments() {
       p.provider_transaction_id,
       p.initiated_at,
       p.confirmed_at,
-      p.failure_reason
+      p.failure_reason,
+
+      -- Safe QR diagnostics; never return the QR payload itself
+      p.qr_status,
+      CASE
+        WHEN p.qr_message IS NOT NULL
+          AND length(trim(p.qr_message)) > 0
+        THEN 1
+        ELSE 0
+      END AS has_qr_message,
+      p.qr_error_code,
+      p.qr_attempted_at,
+      p.qr_created_at,
+      p.qr_error_at
+
     FROM payments p
     JOIN orders o ON o.id = p.order_id
     JOIN customers c ON c.id = o.customer_id
     ORDER BY p.created_at DESC, p.id DESC
     LIMIT 100
   `).all();
+}
+
+
+// Return payment belonging to the authenticated customer
+export function getCustomerPayments(customerId: number) {
+  return db.prepare(`
+    SELECT
+      p.id,
+      p.order_id,
+      o.order_number,
+      p.provider,
+      p.payment_method,
+      p.amount_paisa,
+      p.currency,
+      p.status,
+      p.provider_reference,
+      p.provider_transaction_id,
+      p.initiated_at,
+      p.confirmed_at,
+
+      -- Safe QR diagnostics (do not expose the actual QR payload)
+      p.qr_status,
+      CASE
+        WHEN p.qr_message IS NOT NULL AND length(trim(p.qr_message)) > 0
+        THEN 1
+        ELSE 0
+      END AS has_qr_message,
+      p.qr_error_code,
+      p.qr_attempted_at,
+      p.qr_created_at,
+      p.qr_error_at
+
+    FROM payments p
+    JOIN orders o ON o.id = p.order_id
+    WHERE o.customer_id = ?
+    ORDER BY p.created_at DESC, p.id DESC
+  `).all(customerId);
+}
+
+
+type CustomerPaymentQrResult =
+  | {
+      success: true;
+      payment: {
+        id: number;
+        order_id: number;
+        order_number: string;
+        amount_paisa: number;
+        currency: string;
+        status: string;
+        qr_message: string;
+      };
+    }
+  | {
+      success: false;
+      code:
+        | "PAYMENT_NOT_FOUND"
+        | "PAYMENT_PROVIDER_INVALID"
+        | "PAYMENT_QR_NOT_AVAILABLE";
+    };
+
+export function getCustomerPaymentQr(
+  paymentId: number,
+  customerId: number
+): CustomerPaymentQrResult {
+  const payment = db.prepare(`
+    SELECT
+      p.id,
+      p.order_id,
+      o.order_number,
+      p.provider,
+      p.amount_paisa,
+      p.currency,
+      p.status,
+      p.qr_status,
+      p.qr_message
+    FROM payments p
+    JOIN orders o ON o.id = p.order_id
+    WHERE p.id = ? AND o.customer_id = ?
+  `).get(paymentId, customerId) as
+    | {
+        id: number;
+        order_id: number;
+        order_number: string;
+        provider: string;
+        amount_paisa: number;
+        currency: string;
+        status: string;
+        qr_status: string | null;
+        qr_message: string | null;
+      }
+    | undefined;
+
+  if (!payment) {
+    return { success: false, code: "PAYMENT_NOT_FOUND" };
+  }
+
+  if (payment.provider !== "fonepay") {
+    return { success: false, code: "PAYMENT_PROVIDER_INVALID" };
+  }
+
+  // Only return an existing QR for a pending payment.
+  if (
+    payment.status !== "pending" ||
+    payment.qr_status !== "created" ||
+    !payment.qr_message?.trim()
+  ) {
+    return { success: false, code: "PAYMENT_QR_NOT_AVAILABLE" };
+  }
+
+  return {
+    success: true,
+    payment: {
+      id: payment.id,
+      order_id: payment.order_id,
+      order_number: payment.order_number,
+      amount_paisa: payment.amount_paisa,
+      currency: payment.currency,
+      status: payment.status,
+      qr_message: payment.qr_message,
+    },
+  };
 }

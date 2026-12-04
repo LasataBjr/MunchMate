@@ -10,6 +10,7 @@ const tones: Record<string, StatusTone> = {
   paid: 'success',
   successful: 'success',
   // in progress or needs attention
+  in_progress: 'warning',
   pending: 'warning',
   processing: 'warning',
   reviewing: 'warning',

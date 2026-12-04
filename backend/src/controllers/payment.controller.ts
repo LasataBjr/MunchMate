@@ -1,6 +1,14 @@
 
 import type { Request, Response } from "express";
-import { checkFonepayPaymentStatus, getAdminPayments, initiatePayment, initiateFonepayPayment, simulatePayment, } from "../services/payment.service.js";
+import {
+  checkFonepayPaymentStatus,
+  getAdminPayments,
+  getCustomerPayments,
+  initiatePayment,
+  initiateFonepayPayment,
+  simulatePayment,
+  getCustomerPaymentQr,
+} from "../services/payment.service.js";
 import { initiatePaymentSchema, simulatePaymentSchema, }  from "../validators/payment.validator.js";
 
 export function initiatePaymentController(req: Request, res: Response) {
@@ -138,13 +146,33 @@ export async function checkFonepayPaymentStatusController(req: Request, res: Res
       already_processed: result.alreadyProcessed ?? false,
       verification_required: result.verificationRequired ?? false,
     });
-  } catch {
-    // Do not expose provider errors or credentials to customers.
+  } catch (error) {
+    if (process.env.NODE_ENV === "development") {
+      console.error(
+        "[Fonepay status check failed]",
+        error instanceof Error ? error.message : "Unknown error"
+      );
+    }
+
+    // Never expose provider errors or credentials to customers.
     return res.status(502).json({
       success: false,
       message: "Unable to verify payment with Fonepay. Please try again later.",
     });
   }
+}
+
+// Get payment history for the authenticated customer
+export function getCustomerPaymentsController( _req: Request, res: Response) {
+  const customerId = res.locals.authUser.customer_id;
+
+  const payments = getCustomerPayments(customerId);
+
+  return res.status(200).json({
+    success: true,
+    count: payments.length,
+    payments,
+  });
 }
 
 // Development-only simulator for testing payment outcomes
@@ -205,5 +233,41 @@ export function getAdminPaymentsController(_req: Request, res: Response) {
     success: true,
     count: payments.length,
     payments,
+  });
+}
+
+
+export function getCustomerPaymentQrController(
+  req: Request,
+  res: Response
+) {
+  const customerId = res.locals.authUser.customer_id;
+  const paymentId = Number(req.params.paymentId);
+
+  if (!Number.isSafeInteger(paymentId) || paymentId <= 0) {
+    return res.status(400).json({
+      success: false,
+      message: "Invalid payment ID",
+    });
+  }
+
+  const result = getCustomerPaymentQr(paymentId, customerId);
+
+  if (!result.success) {
+    const statusCode =
+      result.code === "PAYMENT_NOT_FOUND" ? 404 :
+      result.code === "PAYMENT_PROVIDER_INVALID" ? 409 :
+      409;
+
+    return res.status(statusCode).json({
+      success: false,
+      message: result.code,
+    });
+  }
+
+  return res.status(200).json({
+    success: true,
+    message: "Existing payment QR retrieved successfully",
+    payment: result.payment,
   });
 }

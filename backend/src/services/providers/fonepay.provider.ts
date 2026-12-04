@@ -32,6 +32,7 @@ type FonepayStatusResponse = {
   fonepayTraceId?: string | number;
 };
 
+
 function getConfig(): FonepayConfig {
   const {
     FONEPAY_BASE_URL,
@@ -40,6 +41,51 @@ function getConfig(): FonepayConfig {
     FONEPAY_PASSWORD,
     FONEPAY_SECRET_KEY,
   } = process.env;
+
+  // TEMPORARY: Fonepay environment diagnostics (development only)
+  if (process.env.NODE_ENV === "development") {
+    const variables = {
+      FONEPAY_BASE_URL,
+      FONEPAY_MERCHANT_CODE,
+      FONEPAY_USERNAME,
+      FONEPAY_PASSWORD,
+      FONEPAY_SECRET_KEY,
+    };
+
+    console.log("[Fonepay environment diagnostic]", {
+      baseUrl: FONEPAY_BASE_URL,
+      merchantCode: FONEPAY_MERCHANT_CODE ? "CONFIGURED" : "MISSING",
+      username: FONEPAY_USERNAME ? "CONFIGURED" : "MISSING",
+      passwordConfigured: Boolean(FONEPAY_PASSWORD),
+      secretKeyConfigured: Boolean(FONEPAY_SECRET_KEY),
+
+      whitespaceIssues: Object.fromEntries(
+        Object.entries(variables).map(([key, value]) => [
+          key,
+          value ? value !== value.trim() : "MISSING",
+        ])
+      ),
+
+      quoteIssues: Object.fromEntries(
+        Object.entries(variables).map(([key, value]) => [
+          key,
+          value
+            ? value.startsWith('"') ||
+              value.startsWith("'") ||
+              value.endsWith('"') ||
+              value.endsWith("'")
+            : "MISSING",
+        ])
+      ),
+
+      newlineIssues: Object.fromEntries(
+        Object.entries(variables).map(([key, value]) => [
+          key,
+          value ? /[\r\n]/.test(value) : "MISSING",
+        ])
+      ),
+    });
+  }
 
   if (
     !FONEPAY_BASE_URL ||
@@ -66,6 +112,9 @@ function getConfig(): FonepayConfig {
   };
 }
 
+
+
+
 function signMessage(secretKey: string, message: string): string {
   return createHmac("sha512", secretKey)
     .update(message, "utf8")
@@ -77,7 +126,9 @@ export function createFonepayPrn(): string {
   return `G24${randomBytes(10).toString("hex").toUpperCase()}`;
 }
 
-async function postJson<T>(url: string, payload: Record<string, string>): Promise<T> {
+type FonepayOperation = "QR_GENERATION" | "PAYMENT_STATUS";
+
+async function postJson<T>(operation: FonepayOperation, url: string, payload: Record<string, string>): Promise<T> {
   const response = await fetch(url, {
     method: "POST",
     headers: {
@@ -88,13 +139,50 @@ async function postJson<T>(url: string, payload: Record<string, string>): Promis
     signal: AbortSignal.timeout(15000),
   });
 
+  let result: unknown;
+
+  try {
+    result = await response.json();
+  } catch {
+    throw new Error(
+      `Fonepay returned a non-JSON response (HTTP ${response.status})`
+    );
+  }
+
+  if (
+    process.env.NODE_ENV === "development" &&
+    typeof result === "object" &&
+    result !== null
+  ) {
+    const data = result as Record<string, unknown>;
+
+    console.error("[Fonepay response diagnostic]", {
+      operation,
+      httpStatus: response.status,
+      statusCode: data.statusCode,
+      errorCode: data.errorCode,
+      documentation: data.documentation,
+      message: data.message,
+      isSuccess: data.isSuccess,
+      success: data.success,
+      status: data.status,
+      paymentStatus: data.paymentStatus,
+    });
+  }
+
   if (!response.ok) {
-    // Do not include the response body: it may contain sensitive provider data.
+    console.error("[Fonepay HTTP error]", {
+      operation,
+      status: response.status,
+      statusText: response.statusText,
+    });
+
     throw new Error(`Fonepay request failed with HTTP ${response.status}`);
   }
 
-  return (await response.json()) as T;
+  return result as T;
 }
+
 
 export type GeneratedFonepayQr = {
   prn: string;
@@ -130,6 +218,7 @@ export async function generateFonepayQr( prn: string, amountPaisa: number, remar
   );
 
   const result = await postJson<FonepayQrResponse>(
+    "QR_GENERATION",
     `${config.baseUrl}${QR_PATH}`,
     {
       amount,
@@ -174,8 +263,19 @@ export async function checkFonepayStatus(prn: string) {
     signatureMessage
   );
 
+  if (process.env.NODE_ENV === "development") {
+    console.log("[Fonepay status request diagnostic]", {
+      prn,
+      merchantCode: config.merchantCode,
+      signatureMessage,
+      signatureMessageLength: signatureMessage.length,
+      dataValidationGenerated: Boolean(dataValidation),
+    });
+  }
+
   const result = await postJson<FonepayStatusResponse>(
-    `${config.baseUrl}${STATUS_PATH}`,
+     "PAYMENT_STATUS",
+     `${config.baseUrl}${STATUS_PATH}`,
     {
       prn,
       merchantCode: config.merchantCode,

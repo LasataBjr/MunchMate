@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { RefreshCw, SearchX, ShoppingBag } from 'lucide-react'
+import { RefreshCw, SearchX, ShoppingBag, QrCode } from 'lucide-react'
+import PaymentQrDialog from '../payments/components/PaymentQrDialog'
 
 import Button, { buttonStyles } from '../../../components/ui/Button'
 import EmptyState from '../../../components/ui/EmptyState'
@@ -25,6 +26,7 @@ export default function MyOrdersPage() {
   const [refreshing, setRefreshing] = useState(false)
   const [reloadKey, setReloadKey] = useState(0)
   const [filter, setFilter] = useState<OrderFilter>('all')
+  const [payOpen, setPayOpen] = useState(false)
 
   useEffect(() => {
     let cancelled = false
@@ -76,7 +78,8 @@ export default function MyOrdersPage() {
     [sorted, filter]
   )
 
-  const dueCount = useMemo(() => sorted.filter(needsPayment).length, [sorted])
+  const dueOrders = useMemo(() => sorted.filter(needsPayment), [sorted])
+  const dueCount = dueOrders.length
 
   // Loading from the very first render, so there is no blank flash
   const loading = orders === null && !error
@@ -143,12 +146,20 @@ export default function MyOrdersPage() {
 
             {dueCount > 0 && (
               <div className="mb-5 flex flex-col gap-3 rounded-xl border border-brand-red/40 bg-brand-red/5 p-4 sm:flex-row sm:items-center sm:justify-between">
-                <p className="text-sm font-semibold text-fg">
-                  {dueCount} {dueCount === 1 ? 'order is' : 'orders are'} waiting for payment.
-                </p>
-                <Link to="/customer/payments" className={buttonStyles({ size: 'sm' })}>
-                  Go to payments
-                </Link>
+                <div>
+                  <p className="text-sm font-semibold text-fg">
+                    {dueCount} {dueCount === 1 ? 'order is' : 'orders are'} awaiting payment.
+                  </p>
+
+                  <p className="mt-1 text-sm text-fg-muted">
+                    Pay securely with a Fonepay QR code. You do not need to leave this page.
+                  </p>
+                </div>
+
+                <Button size="sm" onClick={() => setPayOpen(true)} aria-haspopup="dialog">
+                  <QrCode className="h-4 w-4" aria-hidden="true" />
+                  Make payment
+                </Button>
               </div>
             )}
 
@@ -188,6 +199,13 @@ export default function MyOrdersPage() {
           </>
         )}
       </div>
+      {payOpen && (
+        <PaymentQrDialog
+          orders={dueOrders}
+          onClose={() => setPayOpen(false)}
+          onChanged={reload}
+        />
+      )}
     </div>
   )
 }

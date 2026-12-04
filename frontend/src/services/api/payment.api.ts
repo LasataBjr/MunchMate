@@ -25,6 +25,9 @@ export type Payment = {
   provider_transaction_id: string | null;
   initiated_at: string;
   confirmed_at: string | null;
+  qr_status?: "requesting" | "created" | "unknown" | null;
+  has_qr_message?: number | boolean;
+  qr_error_code?: string | null;
 };
 
 export type CustomerPaymentsResponse = {
@@ -32,6 +35,36 @@ export type CustomerPaymentsResponse = {
   count: number;
   payments: Payment[];
 };
+
+export type InitiateFonepayPaymentResponse = {
+  success: boolean
+  message: string
+  payment: {
+    id: number
+    order_id: number
+    amount_paisa: number
+    currency: string
+    status: PaymentStatus
+    provider_reference: string
+    qr_message: string
+  }
+}
+
+
+export type GetPaymentQrResponse = {
+  success: boolean;
+  message: string;
+  payment: {
+    id: number;
+    order_id: number;
+    order_number: string;
+    amount_paisa: number;
+    currency: string;
+    status: PaymentStatus;
+    qr_message: string;
+  };
+};
+
 
 // Response from checking Fonepay payment status
 export type CheckPaymentStatusResponse = {
@@ -53,6 +86,26 @@ export async function getMyPayments() {
 
   return response.data;
 }
+
+
+export async function getPaymentQr(paymentId: number) {
+  const response = await api.get<GetPaymentQrResponse>(
+    `/payments/${paymentId}/qr`
+  );
+
+  return response.data;
+}
+
+
+// Start Fonepay QR generation for a customer's order
+export async function initiateFonepayPayment(orderId: number) {
+  const response = await api.post<InitiateFonepayPaymentResponse>(
+    `/payments/orders/${orderId}/fonepay`
+  );
+
+  return response.data;
+}
+
 
 // Check the status of an existing Fonepay payment
 export async function checkPaymentStatus(paymentId: number) {
