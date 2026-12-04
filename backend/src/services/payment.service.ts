@@ -1,7 +1,7 @@
 
 import { randomBytes } from "node:crypto";
 import { db } from "../database/connection.js";
-import { checkFonepayStatus, createFonepayPrn, generateFonepayQr, } from "./providers/fonepay.provider.js";
+import { checkFonepayStatus, createFonepayPrn, FonepayPreflightError, generateFonepayQr, getFonepayConfig, } from "./providers/fonepay.provider.js";
 import { reserveOrderInventory } from "./inventory.service.js";
 
 type PaymentMethod = "qr" | "mobile_banking";
@@ -20,7 +20,9 @@ type FonepayInitiationResult =
         | "ORDER_CANCELLED"
         | "PAYMENT_AMOUNT_INVALID"
         | "PAYMENT_PROVIDER_CONFLICT"
-        | "PAYMENT_ALREADY_PROCESSING";
+        | "PAYMENT_ALREADY_PROCESSING"
+        | "FONEPAY_NOT_CONFIGURED"
+        | "PAYMENT_PROVIDER_UNAVAILABLE";
     };
 
 type SimulationOutcome = "successful" | "failed" | "expired";
@@ -204,6 +206,9 @@ export async function initiateFonepayPayment(orderId: number, customerId: number
       } as const;
     }
 
+    const config = getFonepayConfig();
+    if (!config) return { success: false, code: "FONEPAY_NOT_CONFIGURED" } as const;
+
     const prn = createFonepayPrn();
 
     const result = db.prepare(`
@@ -229,6 +234,7 @@ export async function initiateFonepayPayment(orderId: number, customerId: number
     return {
       success: true,
       payment,
+      config,
       qrMessage: null,
       reused: false,
     } as const;
@@ -250,6 +256,7 @@ export async function initiateFonepayPayment(orderId: number, customerId: number
 
   try {
     const qr = await generateFonepayQr(
+      created.config,
       created.payment.provider_reference,
       created.payment.amount_paisa,
       `Order ${created.payment.order_id}`
@@ -288,6 +295,34 @@ export async function initiateFonepayPayment(orderId: number, customerId: number
       reused: false,
     };
   } catch (error) {
+    if (error instanceof FonepayPreflightError) {
+      const releaseAttempt = db.transaction(() => {
+        const released = db.prepare(`
+          UPDATE payments
+          SET status = 'failed',
+              qr_status = 'rejected',
+              qr_error_code = 'QR_PREFLIGHT_FAILED',
+              qr_error_at = CURRENT_TIMESTAMP
+          WHERE id = ?
+            AND provider = 'fonepay'
+            AND status = 'pending'
+            AND qr_status = 'requesting'
+        `).run(created.payment.id);
+
+        if (released.changes === 1) {
+          db.prepare(`
+            UPDATE orders
+            SET payment_status = 'unpaid', updated_at = CURRENT_TIMESTAMP
+            WHERE id = ? AND payment_status = 'pending'
+          `).run(created.payment.order_id);
+        }
+      });
+
+      releaseAttempt();
+
+      return { success: false, code: "PAYMENT_PROVIDER_UNAVAILABLE" };
+    }
+
     db.prepare(`
       UPDATE payments
       SET

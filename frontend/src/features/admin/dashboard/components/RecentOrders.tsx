@@ -77,7 +77,7 @@ export default function RecentOrders({ orders }: Props) {
         <EmptyState
           icon={<Package className="h-7 w-7" aria-hidden="true" />}
           title="No orders yet"
-          message="Orders appear here after a customer accepts a quotation."
+        message="Create an order from an accepted quotation to see it here."
         />
       ) : (
         <RecordTable

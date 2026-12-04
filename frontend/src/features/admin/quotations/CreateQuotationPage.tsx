@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { AlertTriangle, ArrowLeft } from 'lucide-react'
 
 import ErrorMessage from '../../../components/ui/ErrorMessage'
 import Skeleton from '../../../components/ui/Skeleton'
 import { useDelayedVisible } from '../../../hooks/useDelayedVisible'
-import { getAdminEnquiries } from '../../../services/api/enquiries.api'
+import { getAdminEnquiries, getAdminEnquiryById } from '../../../services/api/enquiries.api'
+import type { AdminEnquiryDetails } from '../enquiries/types/enquiry.types'
 import { getAdminMachines } from '../../../services/api/machines.api'
 import { createAdminQuotation } from '../../../services/api/quotations.api'
 import { getApiErrorMessage } from '../../../utils/getApiErrorMessage'
@@ -22,6 +23,9 @@ import type {
 export default function CreateQuotationPage() {
   usePageTitle("Create quotation");
   const navigate = useNavigate()
+  const [params] = useSearchParams()
+  const requestedId = params.get('enquiryId')
+  const [source, setSource] = useState<AdminEnquiryDetails | null>(null)
 
   const [enquiries, setEnquiries] = useState<QuotationEnquiryOption[]>([])
   const [machines, setMachines] = useState<QuotationMachineOption[]>([])
@@ -40,20 +44,28 @@ export default function CreateQuotationPage() {
         setLoading(true)
         setError('')
 
-        const [enquiryResponse, machineResponse] = await Promise.all([
+        const [enquiryResponse, machineResponse, sourceResponse] = await Promise.all([
           getAdminEnquiries(),
           getAdminMachines(),
+          requestedId === null ? null : getAdminEnquiryById(Number(requestedId)),
         ])
 
         if (cancelled) return
 
         // These fields should match your existing admin API response types.
-        const enquiryOptions = enquiryResponse.enquiries as unknown as QuotationEnquiryOption[]
-        const machineOptions = machineResponse.machines as unknown as QuotationMachineOption[]
+        const enquiryOptions: QuotationEnquiryOption[] = enquiryResponse.enquiries
+        const machineOptions = machineResponse.machines
 
-        setEnquiries(
-          enquiryOptions.filter((enquiry) => ['new', 'reviewing', 'quoted'].includes(enquiry.status))
-        )
+        const eligible = enquiryOptions.filter((enquiry) => ['new', 'reviewing', 'quoted'].includes(enquiry.status))
+        if (sourceResponse && !['new', 'reviewing', 'quoted'].includes(sourceResponse.enquiry.status)) {
+          setError('This enquiry is closed and cannot be quoted.')
+          return
+        }
+        if (sourceResponse && !eligible.some((entry) => entry.id === sourceResponse.enquiry.id)) {
+          eligible.push(sourceResponse.enquiry)
+        }
+        setSource(sourceResponse?.enquiry ?? null)
+        setEnquiries(eligible)
         setMachines(machineOptions.filter((machine) => machine.is_active === 1))
       } catch {
         if (!cancelled) setError('Unable to load enquiries and machine models.')
@@ -66,7 +78,7 @@ export default function CreateQuotationPage() {
     return () => {
       cancelled = true
     }
-  }, [reloadKey])
+  }, [reloadKey, requestedId])
 
   async function handleCreate(input: CreateQuotationInput) {
     setSubmitting(true)
@@ -137,6 +149,8 @@ export default function CreateQuotationPage() {
             )}
 
             <QuotationForm
+              key={requestedId}
+              source={source}
               enquiries={enquiries}
               machines={machines}
               submitting={submitting}

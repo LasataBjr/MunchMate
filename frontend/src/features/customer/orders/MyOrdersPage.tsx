@@ -124,7 +124,7 @@ export default function MyOrdersPage() {
             as="h2"
             icon={<ShoppingBag className="h-7 w-7" aria-hidden="true" />}
             title="No orders yet"
-            message="When you accept a quotation, your order will appear here."
+            message="After you accept a quotation, the Grab24 team creates your order. You can track it here once it’s ready."
             action={
               <Link to="/customer/quotations" className={buttonStyles()}>
                 View my quotations

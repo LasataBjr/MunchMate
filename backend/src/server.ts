@@ -20,6 +20,8 @@ import paymentRoutes from "./routes/payment.routes.js";
 import inventoryRoutes from "./routes/inventory.routes.js";
 import deliveryRoutes from "./routes/delivery.routes.js";
 import installationRoutes from "./routes/installation.routes.js";
+import contactRoutes from "./routes/contact.routes.js";
+import settingsRoutes from "./routes/settings.routes.js";
 
 // Create Express application
 const app = express();
@@ -66,6 +68,8 @@ app.use("/api/payments", paymentRoutes);
 app.use("/api/inventory", inventoryRoutes);
 app.use("/api/deliveries", deliveryRoutes);
 app.use("/api/installations", installationRoutes);
+app.use("/api/contact", contactRoutes);
+app.use("/api/settings", settingsRoutes);
 
 // Test route
 app.get("/api/health", (req, res) => {
@@ -80,7 +84,7 @@ const tables = db.prepare(`SELECT name FROM sqlite_master WHERE type = 'table'`)
 console.log("Database tables:", tables);
 
 // Start server
-app.listen(env.PORT, () => {
+app.listen({ port: env.PORT, host: env.NODE_ENV === "development" ? "127.0.0.1" : undefined }, () => {
   console.log(`Server running on port ${env.PORT}`);
   console.log("Database path:", env.DB_PATH);
 });

@@ -41,7 +41,7 @@ const allowedEnquiryTransitions: Record<
   EnquiryStatus[]
 > = {
   new: ["reviewing", "cancelled"],
-  reviewing: ["quoted", "cancelled"],
+  reviewing: ["cancelled"],
   quoted: ["reviewing", "converted", "cancelled"],
   converted: [],
   cancelled: [],
@@ -544,9 +544,14 @@ function EnquiryDetailsPage() {
               </button>
 
               <p className="text-xs leading-5 text-gray-500 dark:text-gray-400">
-                Status changes are saved to the backend. Make sure the
-                enquiry has been reviewed before changing its status.
+                Sending a quotation marks the enquiry as quoted and lets the customer review the offer.
               </p>
+              {!isFinalStatus && (
+                <Link to={`/admin/quotations/create?enquiryId=${enquiry.id}`}
+                  className="inline-flex font-semibold text-accent hover:underline">
+                  Create quotation
+                </Link>
+              )}
             </div>
           </SectionCard>
 

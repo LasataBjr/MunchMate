@@ -99,6 +99,6 @@ export interface QuotationMachineOption {
   id: number;
   name: string;
   model_number: string;
-  base_price_paisa: number;
+  price_npr: number;
   is_active: number;
 }

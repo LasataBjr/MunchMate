@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
 
 import CreateOrderForm from './components/CreateOrderForm'
@@ -6,6 +6,8 @@ import { usePageTitle } from '../../../utils/usePageTitle';
 
 export default function AdminCreateOrderPage() {
   usePageTitle("Create order");
+  const [params] = useSearchParams()
+  const quotationId = params.get('quotationId') ?? ''
   return (
     <div>
       <Link
@@ -22,7 +24,7 @@ export default function AdminCreateOrderPage() {
       </div>
 
       <div className="mt-8">
-        <CreateOrderForm />
+        <CreateOrderForm key={quotationId} initialQuotationId={quotationId} />
       </div>
     </div>
   )
