@@ -1,11 +1,10 @@
-import { Link, NavLink, Outlet, ScrollRestoration, useLocation, useNavigate } from 'react-router-dom'
+import { Link, NavLink, Outlet, ScrollRestoration, useLocation } from 'react-router-dom'
 import {
   ClipboardList,
   CreditCard,
   ExternalLink,
   FileText,
   LayoutDashboard,
-  LogOut,
   Package,
   Truck,
   UserRound,
@@ -13,7 +12,8 @@ import {
 
 import Logo from '../common/Logo'
 import { useAuth } from '../../app/providers/AuthProvider'
-import Button, { buttonStyles } from '../ui/Button'
+import { buttonStyles } from '../ui/Button'
+import AccountDropdown from './AccountDropdown'
 import ThemeToggle from '../ui/ThemeToggle'
 
 const links = [
@@ -43,18 +43,12 @@ function tabLinkClass({ isActive }: { isActive: boolean }) {
 }
 
 function CustomerLayout() {
-  const { user, logout } = useAuth();
-  const navigate = useNavigate();
+  const { user } = useAuth();
   const { pathname } = useLocation();
 
 
   // Adjust this one line to match the fields your user object really has
   const displayName = user?.email ?? 'Customer';
-
-  async function handleLogout() {
-    await logout()
-    navigate('/login', { replace: true })
-  }
 
   return (
     <div className="flex min-h-screen flex-col bg-surface-alt">
@@ -88,11 +82,7 @@ function CustomerLayout() {
               <ExternalLink className="h-4 w-4" aria-hidden="true" />
             </Link>
             <ThemeToggle />
-            <Button variant="secondary" size="sm" onClick={handleLogout}>
-              <LogOut className="h-4 w-4" aria-hidden="true" />
-              <span className="hidden sm:inline">Log out</span>
-              <span className="sr-only sm:hidden">Log out</span>
-            </Button>
+            <AccountDropdown key={pathname} />
           </div>
         </div>
 

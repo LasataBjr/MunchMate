@@ -195,6 +195,11 @@ export default function QuotationDetailsPage() {
           </p>
         </div>
 
+        {quotation.status === 'accepted' && (
+          <Link to={`/admin/orders/create?quotationId=${quotation.id}`} className={buttonStyles()}>
+            Create order
+          </Link>
+        )}
         {isDraft && (
           <div className="flex flex-wrap gap-2">
             <Link

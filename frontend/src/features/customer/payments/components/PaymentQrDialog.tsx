@@ -44,7 +44,7 @@ type Step =
       reference: string
     }
   | { kind: 'paid'; order: MyOrderListItem; amountPaisa: number }
-  | { kind: 'error'; order: MyOrderListItem; message: string; conflict: boolean }
+  | { kind: 'error'; order: MyOrderListItem; message: string; action: 'history' | 'contact' | 'retry' }
 
 const CHECK_EVERY_MS = 10_000
 const MAX_AUTO_CHECKS = 30
@@ -140,7 +140,7 @@ export default function PaymentQrDialog({
       setStep({
         kind: 'error',
         order,
-        conflict: true,
+        action: 'history',
         message,
       })
     }
@@ -177,12 +177,23 @@ export default function PaymentQrDialog({
     } catch (err) {
       if (!mountedRef.current || id !== session.current) return
 
+      const code = isAxiosError(err) ? err.response?.data?.message : undefined
+      if (code === 'FONEPAY_NOT_CONFIGURED' || code === 'PAYMENT_PROVIDER_UNAVAILABLE') {
+        setStep({
+          kind: 'error',
+          order,
+          action: 'contact',
+          message: 'Grab24 cannot issue a Fonepay QR right now. Contact Grab24 with your order number for payment assistance.',
+        })
+        return
+      }
+
       const conflict = isAxiosError(err) && err.response?.status === 409
 
       setStep({
         kind: 'error',
         order,
-        conflict,
+        action: conflict ? 'history' : 'retry',
         message: conflict
           ? 'A payment request already exists for this order or is still being processed.'
           : 'We could not get the Fonepay QR code. Please try again in a moment.',
@@ -461,7 +472,7 @@ export default function PaymentQrDialog({
               <div>
                 <p className="text-fg">{step.message}</p>
 
-                {step.conflict && (
+                {step.action === 'history' && (
                   <p className="mt-2 text-fg-muted">
                     Please do not request another QR for this order. Check your payment history, or contact us if you have already paid.
                   </p>
@@ -470,15 +481,17 @@ export default function PaymentQrDialog({
             </div>
 
             <div className="mt-5 flex flex-col gap-2">
-              {step.conflict ? (
+              {step.action === 'history' ? (
                 <>
-                  <Link to="/customer/payments" className={`${buttonStyles()} w-full`}>
+                  <Link to="/customer/payments" onClick={onClose} className={`${buttonStyles()} w-full`}>
                     View payment history
                   </Link>
                   <Link to="/contact" className={`${buttonStyles({ variant: 'secondary' })} w-full`}>
                     Contact us
                   </Link>
                 </>
+              ) : step.action === 'contact' ? (
+                <Link to="/contact" className={`${buttonStyles()} w-full`}>Contact Grab24</Link>
               ) : (
                 <Button fullWidth onClick={() => void start(step.order)}>
                   Try again

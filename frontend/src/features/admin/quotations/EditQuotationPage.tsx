@@ -60,7 +60,7 @@ export default function EditQuotationPage() {
 
         setQuotation(quotationResponse.quotation)
 
-        const machineOptions = machineResponse.machines as unknown as QuotationMachineOption[]
+        const machineOptions = machineResponse.machines
 
         // Include inactive models already used in this draft so existing
         // quotation items remain visible while editing.

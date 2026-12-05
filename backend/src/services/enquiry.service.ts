@@ -222,7 +222,7 @@ export function getMyEnquiryById(id: number, customerId: number) {
 // Allowed status transitions for enquiries.
 const allowedEnquiryTransitions: Record<string, string[]> = {
   new: ["reviewing", "cancelled"],
-  reviewing: ["quoted", "cancelled"],
+  reviewing: ["cancelled"],
   quoted: ["reviewing", "converted", "cancelled"],
   converted: [],
   cancelled: [],

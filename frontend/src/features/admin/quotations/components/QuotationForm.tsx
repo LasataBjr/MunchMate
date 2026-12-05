@@ -6,6 +6,7 @@ import Input from '../../../../components/ui/Input'
 import Select from '../../../../components/ui/Select'
 import Textarea from '../../../../components/ui/Textarea'
 import { formatPaisa } from '../../../../utils/quotationFormatters'
+import type { AdminEnquiryDetails } from '../../enquiries/types/enquiry.types'
 
 import type {
   AdminQuotation,
@@ -18,6 +19,7 @@ interface Props {
   enquiries: QuotationEnquiryOption[]
   machines: QuotationMachineOption[]
   quotation?: AdminQuotation
+  source?: AdminEnquiryDetails | null
   submitting: boolean
   onSubmit: (input: CreateQuotationInput) => Promise<void>
   onCancel?: () => void
@@ -34,12 +36,19 @@ export default function QuotationForm({
   enquiries,
   machines,
   quotation,
+  source,
   submitting,
   onSubmit,
   onCancel,
 }: Props) {
-  const [enquiryId, setEnquiryId] = useState(quotation?.enquiry_id.toString() ?? '')
-  const [items, setItems] = useState<FormItem[]>([])
+  const [enquiryId, setEnquiryId] = useState(String(quotation?.enquiry_id ?? source?.id ?? ''))
+  const [items, setItems] = useState<FormItem[]>(() => (source?.items ?? []).flatMap(item => {
+    const model = machines.find(machine => machine.id === item.machine_model_id)
+    return model ? [{
+      machine_model_id: model.id, quantity: item.quantity,
+      description: `${model.name} (${model.model_number})`, unit_price_paisa: Math.round(model.price_npr * 100),
+    }] : []
+  }))
   const [discount, setDiscount] = useState(quotation ? String(quotation.discount_paisa / 100) : '0')
   const [tax, setTax] = useState(quotation ? String(quotation.tax_amount_paisa / 100) : '0')
   const [validUntil, setValidUntil] = useState((quotation?.valid_until ?? '').slice(0, 10))
@@ -80,7 +89,7 @@ export default function QuotationForm({
         machine_model_id: firstMachine.id,
         quantity: 1,
         description: `${firstMachine.name} (${firstMachine.model_number})`,
-        unit_price_paisa: firstMachine.base_price_paisa,
+        unit_price_paisa: Math.round(firstMachine.price_npr * 100),
       },
     ])
   }
@@ -98,7 +107,7 @@ export default function QuotationForm({
     updateItem(index, {
       machine_model_id: machine.id,
       description: `${machine.name} (${machine.model_number})`,
-      unit_price_paisa: machine.base_price_paisa,
+      unit_price_paisa: Math.round(machine.price_npr * 100),
     })
   }
 
@@ -185,6 +194,7 @@ export default function QuotationForm({
               <div className="mt-5">
                 <Select
                   label="Enquiry"
+                  disabled={Boolean(source)}
                   required
                   value={enquiryId}
                   onChange={(event) => setEnquiryId(event.target.value)}
@@ -215,6 +225,9 @@ export default function QuotationForm({
                 <p className="mt-1 text-sm text-fg-muted">
                   Add the machines and quantities being quoted.
                 </p>
+                {source?.items.some(item => !machines.some(model => model.id === item.machine_model_id)) && (
+                  <p className="mt-2 text-sm text-amber-700">Some requested models are unavailable. Review the items before saving.</p>
+                )}
               </div>
 
               <Button

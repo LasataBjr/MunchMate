@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
-import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
+import { Link, Navigate, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { Menu, X } from 'lucide-react'
 import { buttonStyles } from '../ui/Button'
 import ThemeToggle from '../ui/ThemeToggle'
 import Container from './Container'
 import Logo from '../common/Logo'
+import { useAuth } from '../../app/providers/AuthProvider'
+import AccountDropdown from './AccountDropdown'
 
 const links = [
   { to: '/', label: 'Home', end: true },
@@ -27,6 +29,7 @@ function mobileNavClass({ isActive }: { isActive: boolean }) {
 }
 
 function PublicLayout() {
+  const { user, isLoading } = useAuth()
   const [menuOpen, setMenuOpen] = useState(false)
   const [scrolled, setScrolled] = useState(false)
   const { pathname } = useLocation()
@@ -43,6 +46,8 @@ function PublicLayout() {
 
   // Transparent only on Home, at the very top, with the mobile menu closed
   const transparent = isHome && !scrolled && !menuOpen
+  const authPage = pathname === '/login' || pathname === '/register'
+  if (authPage && user) return <Navigate to={user.role === 'Admin' ? '/admin' : '/customer'} replace />
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -71,28 +76,26 @@ function PublicLayout() {
             </Link>
 
             {/* Desktop menu */}
-            <div className="hidden items-center gap-1 md:flex">
+            <div className="ml-auto hidden items-center gap-1 md:flex">
               {links.map((l) => (
                 <NavLink key={l.to} to={l.to} end={l.end} className={navClass}>
                   {l.label}
                 </NavLink>
               ))}
-              <ThemeToggle />
-              <Link to="/login" className={`${buttonStyles({ size: 'sm' })} ml-2`}>
-                Login
-              </Link>
             </div>
 
-            {/* Mobile: theme toggle + menu button */}
-            <div className="flex items-center gap-1 md:hidden">
+            <div className="flex items-center gap-1">
               <ThemeToggle />
+              {user ? <AccountDropdown key={pathname} /> : !isLoading && (
+                <Link to="/login" onClick={closeMenu} className={buttonStyles({ size: 'sm' })}>Log in</Link>
+              )}
               <button
                 type="button"
                 onClick={() => setMenuOpen((open) => !open)}
                 aria-expanded={menuOpen}
                 aria-controls="mobile-menu"
                 aria-label={menuOpen ? 'Close menu' : 'Open menu'}
-                className="rounded-md p-2 text-fg-muted hover:bg-hover hover:text-fg"
+                className="rounded-md p-2 text-fg-muted hover:bg-hover hover:text-fg md:hidden"
               >
                 {menuOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
               </button>
@@ -115,9 +118,6 @@ function PublicLayout() {
                   {l.label}
                 </NavLink>
               ))}
-              <Link to="/login" onClick={closeMenu} className={`${buttonStyles()} mt-2`}>
-                Login
-              </Link>
             </Container>
           </div>
         )}
@@ -125,7 +125,7 @@ function PublicLayout() {
 
      <main id="main-content" tabIndex={-1} className="flex-1 focus:outline-none">
       <div key={pathname} className="page-enter">
-        <Outlet />
+        {(!authPage || !isLoading) && <Outlet />}
       </div>
     </main>
 

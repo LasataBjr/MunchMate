@@ -7,8 +7,6 @@ import Button from "../../../components/ui/Button";
 import ErrorMessage from "../../../components/ui/ErrorMessage";
 import { usePageTitle } from "../../../utils/usePageTitle";
 import { useBusinessSettings } from "../../../app/providers/BusinessSettingsContext";
-import { requestFCMToken } from "../../../lib/firebase";
-import { registerNotificationToken } from "../../../services/api/notification.api";
 
 import SettingsSection from "./components/SettingsSection";
 import BusinessInformationForm from "./components/BusinessInformationForm";
@@ -23,6 +21,15 @@ import type {
   SystemSettings,
   BusinessInformation,
 } from "./types/settings.types";
+
+// Some installations ship the optional browser notification adapters.
+const loadFirebase = import.meta.glob<{ requestFCMToken(): Promise<string> }>(
+  "../../../lib/firebase.ts",
+)["../../../lib/firebase.ts"];
+const loadNotifications = import.meta.glob<{
+  registerNotificationToken(token: string): Promise<{ message?: string }>;
+}>("../../../services/api/notification.api.ts")["../../../services/api/notification.api.ts"];
+const notificationsAvailable = Boolean(loadFirebase && loadNotifications);
 
 function SettingsPage() {
   usePageTitle("Settings");
@@ -99,6 +106,7 @@ function SettingsPage() {
       setSuccess("");
 
       // Generate a browser FCM token.
+      const [{ requestFCMToken }, { registerNotificationToken }] = await Promise.all([loadFirebase(), loadNotifications()]);
       const token = await requestFCMToken();
 
       // Register the token with our backend.
@@ -259,7 +267,7 @@ function SettingsPage() {
       </form>
 
       {/* Browser notification settings */}
-      <SettingsSection
+      {notificationsAvailable && <SettingsSection
         title="Browser notifications"
         description="Receive alerts when new customer messages arrive."
       >
@@ -290,7 +298,7 @@ function SettingsPage() {
             Enable notifications
           </Button>
         </div>
-      </SettingsSection>
+      </SettingsSection>}
 
 
       {/* Password changes are independent of general settings. */}

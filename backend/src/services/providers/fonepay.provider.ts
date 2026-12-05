@@ -8,6 +8,11 @@ const QR_PATH =
 const STATUS_PATH =
   "/merchant/merchantDetailsForThirdParty/thirdPartyDynamicQrGetStatus";
 
+const FONEPAY_ENDPOINTS = {
+  production: "https://merchantapi.fonepay.com/api",
+  uat: "https://uat-new-merchant-api.fonepay.com/api",
+};
+
 type FonepayConfig = {
   baseUrl: string;
   merchantCode: string;
@@ -32,75 +37,40 @@ type FonepayStatusResponse = {
   fonepayTraceId?: string | number;
 };
 
+export class FonepayPreflightError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "FonepayPreflightError";
+  }
+}
 
-function getConfig(): FonepayConfig {
+
+export function getFonepayConfig(): FonepayConfig | null {
   const {
     FONEPAY_BASE_URL,
+    FONEPAY_ENV,
     FONEPAY_MERCHANT_CODE,
     FONEPAY_USERNAME,
     FONEPAY_PASSWORD,
     FONEPAY_SECRET_KEY,
   } = process.env;
 
-  // TEMPORARY: Fonepay environment diagnostics (development only)
-  if (process.env.NODE_ENV === "development") {
-    const variables = {
-      FONEPAY_BASE_URL,
-      FONEPAY_MERCHANT_CODE,
-      FONEPAY_USERNAME,
-      FONEPAY_PASSWORD,
-      FONEPAY_SECRET_KEY,
-    };
-
-    console.log("[Fonepay environment diagnostic]", {
-      baseUrl: FONEPAY_BASE_URL,
-      merchantCode: FONEPAY_MERCHANT_CODE ? "CONFIGURED" : "MISSING",
-      username: FONEPAY_USERNAME ? "CONFIGURED" : "MISSING",
-      passwordConfigured: Boolean(FONEPAY_PASSWORD),
-      secretKeyConfigured: Boolean(FONEPAY_SECRET_KEY),
-
-      whitespaceIssues: Object.fromEntries(
-        Object.entries(variables).map(([key, value]) => [
-          key,
-          value ? value !== value.trim() : "MISSING",
-        ])
-      ),
-
-      quoteIssues: Object.fromEntries(
-        Object.entries(variables).map(([key, value]) => [
-          key,
-          value
-            ? value.startsWith('"') ||
-              value.startsWith("'") ||
-              value.endsWith('"') ||
-              value.endsWith("'")
-            : "MISSING",
-        ])
-      ),
-
-      newlineIssues: Object.fromEntries(
-        Object.entries(variables).map(([key, value]) => [
-          key,
-          value ? /[\r\n]/.test(value) : "MISSING",
-        ])
-      ),
-    });
-  }
-
   if (
-    !FONEPAY_BASE_URL ||
-    !FONEPAY_MERCHANT_CODE ||
-    !FONEPAY_USERNAME ||
-    !FONEPAY_PASSWORD ||
-    !FONEPAY_SECRET_KEY
+    !FONEPAY_MERCHANT_CODE?.trim() ||
+    !FONEPAY_USERNAME?.trim() ||
+    !FONEPAY_PASSWORD?.trim() ||
+    !FONEPAY_SECRET_KEY?.trim()
   ) {
-    throw new Error("Fonepay configuration is incomplete");
+    return null;
   }
 
-  const baseUrl = FONEPAY_BASE_URL.replace(/\/+$/, "");
+  const mode = FONEPAY_ENV?.trim().toLowerCase() || "uat";
+  if (mode !== "production" && mode !== "uat") return null;
+  const baseUrl = (FONEPAY_BASE_URL?.trim() || FONEPAY_ENDPOINTS[mode]).replace(/\/+$/, "");
 
-  if (!baseUrl.startsWith("https://")) {
-    throw new Error("Fonepay base URL must use HTTPS");
+  const url = URL.parse(baseUrl);
+  if (!url || url.protocol !== "https:" || url.username || url.password || url.search || url.hash) {
+    return null;
   }
 
   return {
@@ -191,45 +161,64 @@ export type GeneratedFonepayQr = {
   websocketUrl?: string;
 };
 
-export async function generateFonepayQr( prn: string, amountPaisa: number, remarks1: string): Promise<GeneratedFonepayQr> {
-  const config = getConfig();
+function prepareFonepayQrRequest(
+  config: FonepayConfig,
+  prn: string,
+  amountPaisa: number,
+  remarks1: string,
+): { amount: string; payload: Record<string, string> } {
+  try {
+    if (!remarks1 || remarks1.length > 25) {
+      throw new Error("Fonepay remarks1 must contain 1 to 25 characters");
+    }
 
-  if (!remarks1 || remarks1.length > 25) {
-    throw new Error("Fonepay remarks1 must contain 1 to 25 characters");
+    if (!prn || prn.length > 25) {
+      throw new Error("Invalid Fonepay PRN");
+    }
+
+    const amount = paisaToRupees(amountPaisa);
+    const remarks2 = "";
+    const signatureMessage = [
+      amount,
+      prn,
+      config.merchantCode,
+      remarks1,
+      remarks2,
+    ].join(",");
+    const dataValidation = signMessage(config.secretKey, signatureMessage);
+
+    return {
+      amount,
+      payload: {
+        amount,
+        prn,
+        merchantCode: config.merchantCode,
+        remarks1,
+        remarks2,
+        dataValidation,
+        username: config.username,
+        password: config.password,
+      },
+    };
+  } catch (error) {
+    throw new FonepayPreflightError(
+      error instanceof Error ? error.message : "Fonepay request validation failed",
+    );
   }
+}
 
-  if (!prn || prn.length > 25) {
-    throw new Error("Invalid Fonepay PRN");
-  }
-
-  const amount = paisaToRupees(amountPaisa);
-  const remarks2 = "";
-  const signatureMessage = [
-    amount,
+export async function generateFonepayQr(config: FonepayConfig, prn: string, amountPaisa: number, remarks1: string): Promise<GeneratedFonepayQr> {
+  const { amount, payload } = prepareFonepayQrRequest(
+    config,
     prn,
-    config.merchantCode,
+    amountPaisa,
     remarks1,
-    remarks2,
-  ].join(",");
-
-  const dataValidation = signMessage(
-    config.secretKey,
-    signatureMessage
   );
 
   const result = await postJson<FonepayQrResponse>(
     "QR_GENERATION",
     `${config.baseUrl}${QR_PATH}`,
-    {
-      amount,
-      prn,
-      merchantCode: config.merchantCode,
-      remarks1,
-      remarks2,
-      dataValidation,
-      username: config.username,
-      password: config.password,
-    }
+    payload,
   );
 
   if (result.success !== true ||
@@ -250,7 +239,8 @@ export async function generateFonepayQr( prn: string, amountPaisa: number, remar
 }
 
 export async function checkFonepayStatus(prn: string) {
-  const config = getConfig();
+  const config = getFonepayConfig();
+  if (!config) throw new Error("Fonepay merchant settings are unavailable");
 
   if (!/^G24[A-F0-9]{20}$/.test(prn)) {
     throw new Error("Invalid Fonepay PRN");

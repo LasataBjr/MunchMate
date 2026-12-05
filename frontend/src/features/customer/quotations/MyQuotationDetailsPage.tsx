@@ -27,6 +27,34 @@ import { getQuotationStatus } from './quotationStatus'
 import { formatPaisa } from '../../../utils/quotationFormatters'
 import { formatDate } from '../../../utils/formatDate'
 import { usePageTitle } from '../../../utils/usePageTitle';
+import { getMyOrders } from '../../../services/api/orders.api'
+import type { MyOrderListItem } from '../orders/types/order.types'
+
+function QuotationOrders({ quotationId }: { quotationId: number }) {
+  const [orders, setOrders] = useState<MyOrderListItem[] | null>(null)
+  const [failed, setFailed] = useState(false)
+  useEffect(() => {
+    let active = true
+    getMyOrders().then(({ orders }) => {
+      if (active) setOrders(orders.filter(order => order.quotation_id === quotationId))
+    }).catch(() => { if (active) setFailed(true) })
+    return () => { active = false }
+  }, [quotationId])
+  if (failed) return <p>Unable to load linked orders. <Link to="/customer/orders" className="underline">Check My orders</Link></p>
+  if (!orders) return <p role="status">Checking for orders…</p>
+  if (!orders.length) return <p>The Grab24 team can now create your order. Its details will appear here.</p>
+  return (
+    <ul className="mt-2 space-y-2">
+      {orders.map(order => (
+        <li key={order.id}>
+          <Link className="font-semibold underline" to={`/customer/orders/${order.id}`}>
+            View order {order.order_number}
+          </Link>
+        </li>
+      ))}
+    </ul>
+  )
+}
 
 function MyQuotationDetailsPage() {
   usePageTitle("Quotation details");
@@ -367,7 +395,7 @@ function MyQuotationDetailsPage() {
 
                 <p className="mt-2 text-sm text-fg-muted">
                   {pendingDecision === 'accepted'
-                    ? 'Accepting will create an order using the prices and items shown above. You can then review the order in your customer portal.'
+                    ? 'Accepting confirms the items and prices shown above. The Grab24 team can then create your order.'
                     : 'Are you sure you want to reject this quotation? This decision will be recorded.'}
                 </p>
 
@@ -402,16 +430,7 @@ function MyQuotationDetailsPage() {
             <p className="font-semibold">
               Your quotation has been accepted.
             </p>
-            <p className="mt-1">
-              An order has been created. You can check its progress
-              from your orders section.
-            </p>
-            <Link
-              to="/customer/orders"
-              className="mt-3 inline-flex items-center gap-2 font-semibold underline"
-            >
-              View my orders
-            </Link>
+            <QuotationOrders key={quotation.id} quotationId={quotation.id} />
           </div>
         )}
 

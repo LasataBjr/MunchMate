@@ -9,7 +9,7 @@ import Select from '../../../../components/ui/Select'
 import Skeleton from '../../../../components/ui/Skeleton'
 import { fieldClass } from '../../../../components/ui/fieldStyles'
 import { useDelayedVisible } from '../../../../hooks/useDelayedVisible'
-import { getAdminQuotations } from '../../../../services/api/quotations.api'
+import { getAdminQuotationById, getAdminQuotations } from '../../../../services/api/quotations.api'
 import { createOrder, getQuotationRemainingItems } from '../../../../services/api/orders.api'
 import { getApiErrorMessage } from '../../../../utils/getApiErrorMessage'
 import { formatOrderAmount } from '../../../../utils/orderFormatters'
@@ -22,7 +22,7 @@ import type {
   CreateOrderItemInput,
 } from '../types/order.types'
 
-export default function CreateOrderForm() {
+export default function CreateOrderForm({ initialQuotationId = '' }: { initialQuotationId?: string }) {
   const navigate = useNavigate()
 
   // null means "not loaded yet"
@@ -30,7 +30,7 @@ export default function CreateOrderForm() {
   const [quotationsError, setQuotationsError] = useState('')
   const [quotationsReload, setQuotationsReload] = useState(0)
 
-  const [quotationId, setQuotationId] = useState('')
+  const [quotationId, setQuotationId] = useState(initialQuotationId)
   const [quotationData, setQuotationData] = useState<QuotationRemainingResponse | null>(null)
   const [itemsError, setItemsError] = useState('')
   const [itemsReload, setItemsReload] = useState(0)
@@ -50,10 +50,12 @@ export default function CreateOrderForm() {
       try {
         setQuotationsError('')
 
-        const response = await getAdminQuotations()
+        const options = initialQuotationId
+          ? [(await getAdminQuotationById(Number(initialQuotationId))).quotation]
+          : (await getAdminQuotations()).quotations
 
         if (!cancelled) {
-          setQuotations(response.quotations.filter((quotation) => quotation.status === 'accepted'))
+          setQuotations(options.filter((quotation) => quotation.status === 'accepted'))
         }
       } catch {
         if (!cancelled) setQuotationsError('Unable to load accepted quotations.')
@@ -64,7 +66,7 @@ export default function CreateOrderForm() {
     return () => {
       cancelled = true
     }
-  }, [quotationsReload])
+  }, [quotationsReload, initialQuotationId])
 
   useEffect(() => {
     if (!quotationId) {
@@ -281,7 +283,7 @@ export default function CreateOrderForm() {
                 label="Quotation"
                 value={quotationId}
                 onChange={(event) => setQuotationId(event.target.value)}
-                disabled={submitting}
+                disabled={submitting || Boolean(initialQuotationId)}
                 placeholder="Choose a quotation"
                 options={(quotations ?? []).map((quotation) => ({
                   value: String(quotation.id),

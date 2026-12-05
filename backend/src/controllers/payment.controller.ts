@@ -75,6 +75,7 @@ export async function initiateFonepayPaymentController(req: Request, res: Respon
     const statusCode =
       result.code === "ORDER_NOT_FOUND" ? 404 :
       result.code === "PAYMENT_AMOUNT_INVALID" ? 400 :
+      result.code === "FONEPAY_NOT_CONFIGURED" || result.code === "PAYMENT_PROVIDER_UNAVAILABLE" ? 503 :
       409;
 
     return res.status(statusCode).json({
