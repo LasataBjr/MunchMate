@@ -1,70 +1,82 @@
-import { useState } from 'react'
-import { ArrowRight, Package } from 'lucide-react'
-import { Link } from 'react-router-dom'
 
-import { formatNpr } from '../../../../utils/formatPrice'
-import { getImageUrl } from '../../../../utils/imageUrl'
+import { useState } from "react";
+import { ArrowUpRight, Package } from "lucide-react";
+import { Link } from "react-router-dom";
 
-import type { Machine } from '../types/machine.types'
+import { formatNpr } from "../../../../utils/formatPrice";
+import { getImageUrl } from "../../../../utils/imageUrl";
+
+import type { Machine } from "../types/machine.types";
 
 interface MachineCardProps {
-  machine: Machine
+  machine: Machine;
 }
 
 function MachineCard({ machine }: MachineCardProps) {
-  const imageUrl = getImageUrl(machine.primary_image)
-  const [imageFailed, setImageFailed] = useState(false)
+  const imageUrl = getImageUrl(machine.primary_image);
+  const [imageFailed, setImageFailed] = useState(false);
 
   return (
     <Link
       to={`/machines/${machine.id}`}
-      className="group flex h-full flex-col overflow-hidden rounded-xl border border-line bg-card text-fg transition-all hover:-translate-y-1 hover:border-brand-red/40 hover:shadow-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-red"
+      className="group flex h-full flex-col overflow-hidden border border-gray-200 bg-white text-gray-900 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-brand-red/40 hover:shadow-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-red"
     >
-      <article className="flex h-full flex-col">
-        {/* aspect-[4/3] reserves the space, so cards do not jump while images load */}
-        <div className="flex aspect-[4/3] items-center justify-center overflow-hidden bg-surface-alt p-4">
-          {imageUrl && !imageFailed ? (
-            <img
-              src={imageUrl}
-              alt=""
-              loading="lazy"
-              decoding="async"
-              onError={() => setImageFailed(true)}
-              className="h-full w-full object-contain mix-blend-multiply transition-transform duration-300 group-hover:scale-105 dark:mix-blend-normal"
-            />
-          ) : (
-            <Package className="h-12 w-12 text-fg-muted/50" aria-hidden="true" />
-          )}
-        </div>
-
-        <div className="flex flex-1 flex-col p-5">
-          <p className="inline-block self-start rounded-full bg-brand-red/10 px-2.5 py-0.5 text-xs font-semibold text-accent">
-            {machine.category_name}
-          </p>
-
-          <h2 className="mt-3 text-lg font-semibold">{machine.name}</h2>
-
-          <p className="mt-1 text-sm text-fg-muted">Model: {machine.model_number}</p>
-
-          {machine.description && (
-            <p className="mt-3 line-clamp-2 text-sm text-fg-muted">{machine.description}</p>
-          )}
-
-          <div className="mt-auto flex items-center justify-between border-t border-line pt-4">
-            <p className="text-lg font-bold tabular-nums">{formatNpr(machine.price_npr)}</p>
-
-            <span className="inline-flex items-center gap-1 text-sm font-semibold text-accent">
-              View details
-              <ArrowRight
-                className="h-4 w-4 transition-transform group-hover:translate-x-1"
-                aria-hidden="true"
-              />
-            </span>
+      {/* Product image */}
+      <div className="relative aspect-[4/3] overflow-hidden bg-[#F7F7F7]">
+        {imageUrl && !imageFailed ? (
+          <img
+            src={imageUrl}
+            alt={machine.name}
+            loading="lazy"
+            decoding="async"
+            onError={() => setImageFailed(true)}
+            className="h-full w-full object-contain p-5 transition-transform duration-500 ease-out group-hover:scale-105"
+          />
+        ) : (
+          <div className="flex h-full flex-col items-center justify-center gap-3 text-gray-400">
+            <Package className="h-12 w-12 stroke-[1.2]" aria-hidden="true" />
+            <span className="text-xs font-medium">Image unavailable</span>
           </div>
+        )}
+      </div>
+
+      {/* Product information */}
+      <div className="flex flex-1 flex-col p-5">
+        <div>
+          <h2 className="line-clamp-2 text-lg font-semibold leading-snug tracking-tight text-gray-900 transition-colors group-hover:text-brand-red">
+            {machine.name}
+          </h2>
+
+          {machine.model_number && (
+            <p className="mt-2 mb-4 text-xs font-medium tracking-wider text-gray-500">
+              MODEL {machine.model_number}
+            </p>
+          )}
         </div>
-      </article>
+
+        {/* Price and action */}
+        <div className="mt-auto flex items-end justify-between gap-3 border-t border-gray-100 pt-5 mt-5">
+          <div>
+            <p className="mb-1 text-xs font-medium text-gray-500">
+              Starting from
+            </p>
+
+            <p className="text-lg font-bold tracking-tight text-gray-900 tabular-nums">
+              {formatNpr(machine.price_npr)}
+            </p>
+          </div>
+
+          <span className="inline-flex shrink-0 items-center gap-2 text-sm font-semibold text-brand-red transition-all group-hover:gap-3">
+            View machine
+            <ArrowUpRight
+              className="h-4 w-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+              aria-hidden="true"
+            />
+          </span>
+        </div>
+      </div>
     </Link>
-  )
+  );
 }
 
 export default MachineCard;
