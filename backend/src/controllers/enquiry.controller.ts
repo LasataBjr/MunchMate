@@ -2,6 +2,7 @@
 import type { Request, Response, RequestHandler } from "express";
 import { createEnquiry, getEnquiries, getEnquiryById, updateEnquiryStatus, getMyEnquiries, getMyEnquiryById,} from "../services/enquiry.service.js";
 import { createEnquirySchema } from "../validators/enquiry.validator.js";
+import { deliverQueuedEnquiryEmails } from "../services/enquiry-email-queue.js";
 import { updateEnquiryStatusSchema } from "../validators/enquiry-status.validator.js";
 
 // Handles customer enquiry submissions.
@@ -29,6 +30,7 @@ export function createEnquiryController(req: Request, res: Response) {
     }
 
     const enquiry = createEnquiry(validation.data, customerId);
+    void deliverQueuedEnquiryEmails();
 
     return res.status(201).json({
       success: true,
