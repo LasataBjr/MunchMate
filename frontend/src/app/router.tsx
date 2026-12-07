@@ -12,8 +12,8 @@ import MachineDetailsPage from "../features/public/machine-details/MachineDetail
 import ContactPage from "../features/public/contact/ContactPage";
 import EnquiryPage from "../features/public/enquiries/EnquiryPage";
 import NotFoundPage from "../features/public/not-found/NotFoundPage";
-import PrivacyPage from "../features/public/privacy/PrivacyPage";
-import TermsPage from "../features/public/terms-conditions/TermsPage";
+import PrivacyPage from "../features/public/legal/PrivacyPage";
+import TermsPage from "../features/public/legal/TermsPage";
 
 //Authentication
 import ProtectedRoute from "../features/auth/components/ProtectedRoute";

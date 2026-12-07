@@ -80,13 +80,22 @@ function RegisterPage() {
       navigate('/customer', { replace: true })
     } catch (err) {
       if (isAxiosError(err)) {
+        const status = err.response?.status
         const message = err.response?.data?.message
 
-        setError(
-          typeof message === 'string'
-            ? message
-            : 'Unable to create your account. Please try again.'
-        )
+        if (status === 429) {
+          setError(
+            typeof message === 'string'
+              ? message
+              : 'Too many registration attempts. Please try again later.'
+          )
+        } else {
+          setError(
+            typeof message === 'string'
+              ? message
+              : 'Unable to create your account. Please try again.'
+          )
+        }
       } else {
         setError('Something went wrong. Please try again.')
       }

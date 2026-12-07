@@ -49,17 +49,27 @@ function LoginPage() {
         navigate("/customer", { replace: true });
       }
     } catch (err) {
-      if (isAxiosError(err)) {
-        setError(
-          err.response?.data?.message ||
-            'Unable to log in. Please check your connection and try again.'
-        )
-      } else {
-        setError('Something went wrong. Please try again.')
+        if (isAxiosError(err)) {
+          const status = err.response?.status
+          const serverMessage = err.response?.data?.message
+
+          if (status === 429) {
+            setError(
+              serverMessage ||
+                'Too many login attempts. Please try again after 15 minutes.'
+            )
+          } else {
+            setError(
+              serverMessage ||
+                'Unable to log in. Please check your connection and try again.'
+            )
+          }
+        } else {
+          setError('Something went wrong. Please try again.')
+        }
+      } finally {
+        setIsSubmitting(false)
       }
-    } finally {
-      setIsSubmitting(false)
-    }
   }
 
   return (

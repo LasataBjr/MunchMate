@@ -6,13 +6,18 @@ import { changePasswordController } from "../controllers/auth-password.controlle
 import { registerCustomer } from "../controllers/customer-auth.controller.js";
 import { requireAuth } from "../middleware/auth.middleware.js";
 import { requireRole } from "../middleware/role.middleware.js";
+import {
+  loginRateLimiter,
+  registrationRateLimiter,
+  changePasswordRateLimiter,
+} from "../middleware/rate-limit.middleware.js";
 
 const router = Router();
 
 // Public route POST /api/auth/login
-router.post("/login", login);
+router.post("/login", loginRateLimiter, login);
 // for customer registration
-router.post("/register", registerCustomer);
+router.post("/register", registrationRateLimiter, registerCustomer);
 
 // Protected route
 router.get("/me", requireAuth, (req, res) => {
@@ -22,7 +27,7 @@ router.get("/me", requireAuth, (req, res) => {
     });
 });
 
-router.patch("/change-password", requireAuth, changePasswordController);
+router.patch("/change-password", requireAuth, changePasswordRateLimiter, changePasswordController);
 
 // Protected logout route
 router.post("/logout", requireAuth, (req, res) => {
