@@ -202,7 +202,7 @@ export default function OrderDetailsPage() {
             {order.items.length === 0 ? (
               <p className="mt-5 text-sm text-fg-muted">No machine items were found for this order.</p>
             ) : (
-              <div className="mt-5 overflow-hidden rounded-lg border border-line">
+              <div className="mt-5 min-w-0 overflow-hidden rounded-lg border border-line">
                 <div
                   aria-hidden="true"
                   className="hidden grid-cols-12 gap-4 bg-surface-alt px-4 py-2 text-xs font-medium text-fg-muted sm:grid"

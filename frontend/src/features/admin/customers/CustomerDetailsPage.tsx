@@ -273,7 +273,7 @@ function CustomerDetailsPage() {
       </section>
 
       {/* Overview: each card jumps to its tab */}
-      <section aria-label="Activity overview" className="mt-6 grid grid-cols-2 gap-4 xl:grid-cols-4">
+      <section aria-label="Activity overview" className="mt-6 grid grid-cols-1 gap-4 xl:grid-cols-4">
         <SummaryCard
           label="Enquiries"
           value={customer.activity.total_enquiries}
@@ -304,12 +304,12 @@ function CustomerDetailsPage() {
         />
       </section>
 
-      <div className="mt-6 grid items-start gap-6 lg:grid-cols-3">
+      <div className="mt-6 grid w-full min-w-0 grid-cols-1 items-start gap-6 lg:grid-cols-3">
         {/* Main column: records */}
         <section
           ref={tabsRef}
           aria-label="Customer records"
-          className="scroll-mt-24 rounded-xl border border-line bg-card shadow-sm lg:col-span-2"
+          className="min-w-0 max-w-full scroll-mt-24 rounded-xl border border-line bg-card shadow-sm lg:col-span-2"
         >
           <Tabs
             label="Customer records"
@@ -324,7 +324,7 @@ function CustomerDetailsPage() {
             id={`customer-panel-${tab}`}
             aria-labelledby={`customer-tab-${tab}`}
             tabIndex={0}
-            className="p-5 focus:outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-red"
+            className="min-w-0 max-w-full p-3 focus:outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-red sm:p-5"
           >
             {tab === 'enquiries' &&
               (customer.enquiries.length === 0 ? (
@@ -334,12 +334,14 @@ function CustomerDetailsPage() {
                   message="This customer has not submitted any enquiries."
                 />
               ) : (
-                <RecordTable
-                  caption="Enquiries"
-                  columns={enquiryColumns}
-                  rows={customer.enquiries}
-                  getKey={(row) => row.id}
-                />
+                <div className="w-full min-w-0 max-w-full overflow-x-auto">
+                  <RecordTable
+                    caption="Enquiries"
+                    columns={enquiryColumns}
+                    rows={customer.enquiries}
+                    getKey={(row) => row.id}
+                  />
+                </div>
               ))}
 
             {tab === 'quotations' &&
@@ -350,12 +352,14 @@ function CustomerDetailsPage() {
                   message="No quotations have been created for this customer."
                 />
               ) : (
-                <RecordTable
-                  caption="Quotations"
-                  columns={quotationColumns}
-                  rows={customer.quotations}
-                  getKey={(row) => row.id}
-                />
+                <div className="w-full min-w-0 max-w-full overflow-x-auto">
+                  <RecordTable
+                    caption="Quotations"
+                    columns={quotationColumns}
+                    rows={customer.quotations}
+                    getKey={(row) => row.id}
+                  />
+                </div>
               ))}
 
             {tab === 'orders' &&
@@ -366,14 +370,16 @@ function CustomerDetailsPage() {
                   message="This customer has not placed any orders."
                 />
               ) : (
-                <RecordTable
-                  caption="Orders"
-                  columns={orderColumns}
-                  rows={customer.orders}
-                  getKey={(row) => row.id}
-                />
+                <div className="w-full min-w-0 max-w-full overflow-x-auto">
+                  <RecordTable
+                    caption="Orders"
+                    columns={orderColumns}
+                    rows={customer.orders}
+                    getKey={(row) => row.id}
+                  />
+                </div>
               ))}
-
+            
             {tab === 'deliveries' &&
               (customer.deliveries.length === 0 ? (
                 <EmptyState
@@ -382,21 +388,23 @@ function CustomerDetailsPage() {
                   message="No deliveries have been created for this customer."
                 />
               ) : (
-                <RecordTable
-                  caption="Deliveries"
-                  columns={deliveryColumns}
-                  rows={customer.deliveries}
-                  getKey={(row) => row.id}
-                />
+                <div className="w-full min-w-0 max-w-full overflow-x-auto">
+                  <RecordTable
+                    caption="Deliveries"
+                    columns={deliveryColumns}
+                    rows={customer.deliveries}
+                    getKey={(row) => row.id}
+                  />
+                </div>
               ))}
           </div>
         </section>
 
         {/* Side column: details */}
-        <aside className="space-y-6">
+        <aside className="min-w-0 space-y-6">
           <section
             aria-labelledby="contact-heading"
-            className="rounded-xl border border-line bg-card p-5 shadow-sm"
+            className="min-w-0 rounded-xl border border-line bg-card p-5 shadow-sm sm:p-5"
           >
             <h2 id="contact-heading" className="mb-4 flex items-center gap-2 text-sm font-semibold text-fg">
               {isCompany ? (
@@ -409,7 +417,7 @@ function CustomerDetailsPage() {
 
             <dl className="divide-y divide-line">
               <InfoRow icon={Mail} label="Email address">
-                <a href={`mailto:${customer.email}`} className="text-accent hover:underline">
+                <a href={`mailto:${customer.email}`} className="break-all text-accent hover:underline">
                   {customer.email}
                 </a>
               </InfoRow>
@@ -418,7 +426,7 @@ function CustomerDetailsPage() {
                 {customer.phone ? (
                   <a
                     href={`tel:${customer.phone.replace(/\s/g, '')}`}
-                    className="text-accent hover:underline"
+                    className="break-words text-accent hover:underline"
                   >
                     {customer.phone}
                   </a>
@@ -441,7 +449,7 @@ function CustomerDetailsPage() {
 
           <section
             aria-labelledby="addresses-heading"
-            className="rounded-xl border border-line bg-card p-5 shadow-sm"
+            className="min-w-0 rounded-xl border border-line bg-card p-5 shadow-sm sm:p-5"
           >
             <h2 id="addresses-heading" className="mb-4 flex items-center gap-2 text-sm font-semibold text-fg">
               <MapPin className="h-4 w-4 text-accent" aria-hidden="true" />
@@ -460,7 +468,7 @@ function CustomerDetailsPage() {
                     <p className="text-xs font-semibold capitalize text-fg-muted">
                       {address.address_type.replaceAll('_', ' ')}
                     </p>
-                    <p className="mt-1 text-sm leading-6 text-fg">
+                    <p className="mt-1 break-words text-sm leading-6 text-fg [overflow-wrap:anywhere]">
                       {address.address_line}
                       <br />
                       {address.city}
@@ -477,7 +485,7 @@ function CustomerDetailsPage() {
 
           <section
             aria-labelledby="account-heading"
-            className="rounded-xl border border-line bg-card p-5 shadow-sm"
+            className="min-w-0 rounded-xl border border-line bg-card p-5 shadow-sm sm:p-5"
           >
             <h2 id="account-heading" className="mb-4 text-sm font-semibold text-fg">
               Account
