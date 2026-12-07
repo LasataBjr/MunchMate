@@ -280,16 +280,23 @@ export default function DashboardPage() {
             />
           </section>
 
-          <div className="grid items-start gap-6 lg:grid-cols-3">
-            <div className="space-y-6 lg:col-span-2">
+          
+          <div className="grid w-full min-w-0 grid-cols-1 items-start gap-6 lg:grid-cols-3">
+            {/* Main content */}
+            <div className="min-w-0 space-y-6 lg:col-span-2">
               <AttentionPanel items={attention} />
-              <RecentActivity activities={activities} refreshing={refreshing} onRefresh={reload} />
+              <RecentActivity
+                activities={activities}
+                refreshing={refreshing}
+                onRefresh={reload}
+              />
             </div>
 
-            <aside className="space-y-6">
+            {/* Sidebar */}
+            <aside className="min-w-0 space-y-6">
               <section
                 aria-labelledby="quick-heading"
-                className="rounded-xl border border-line bg-card p-5 shadow-sm"
+                className="min-w-0 rounded-xl border border-line bg-card p-4 shadow-sm sm:p-5"
               >
                 <h2 id="quick-heading" className="font-semibold text-fg">
                   Quick actions
@@ -300,12 +307,12 @@ export default function DashboardPage() {
                     <li key={to}>
                       <Link
                         to={to}
-                        className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-fg transition-colors hover:bg-hover focus-visible:outline-2 focus-visible:outline-brand-red"
+                        className="flex min-w-0 items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-fg transition-colors hover:bg-hover"
                       >
                         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-red/10 text-accent">
                           <Icon className="h-4 w-4" aria-hidden="true" />
                         </span>
-                        {label}
+                        <span className="min-w-0 break-words">{label}</span>
                       </Link>
                     </li>
                   ))}
@@ -314,17 +321,21 @@ export default function DashboardPage() {
 
               <section
                 aria-labelledby="help-heading"
-                className="rounded-xl border border-line bg-surface p-5"
+                className="min-w-0 rounded-xl border border-line bg-surface p-4 sm:p-5"
               >
                 <h2 id="help-heading" className="flex items-center gap-2 font-semibold text-fg">
-                  <HelpCircle className="h-5 w-5 text-accent" aria-hidden="true" />
+                  <HelpCircle className="h-5 w-5 shrink-0 text-accent" aria-hidden="true" />
                   Need help?
                 </h2>
+
                 <p className="mt-2 text-sm leading-6 text-fg-muted">
-                  Have a question about a quotation, an order or a delivery? Our team is happy to
-                  help.
+                  Have a question about a quotation, an order or a delivery? Our team is happy to help.
                 </p>
-                <Link to="/contact" className={`${buttonStyles({ variant: 'secondary', size: 'sm' })} mt-4`}>
+
+                <Link
+                  to="/contact"
+                  className={`${buttonStyles({ variant: 'secondary', size: 'sm' })} mt-4`}
+                >
                   <MessageSquare className="h-4 w-4" aria-hidden="true" />
                   Contact us
                 </Link>

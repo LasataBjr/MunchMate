@@ -211,35 +211,49 @@ export default function OrderDetailsPage() {
                   <span className="col-span-2 text-right">Quantity</span>
                   <span className="col-span-2 text-right">Unit price</span>
                   <span className="col-span-2 text-right">Total</span>
-                </div>
-
+                </div>                  
                 <ul className="divide-y divide-line">
                   {order.items.map((item) => (
-                    <li
-                      key={item.id}
-                      className="grid grid-cols-12 items-center gap-x-4 gap-y-1 px-4 py-3 text-sm"
-                    >
-                      <p className="col-span-12 font-medium text-fg sm:col-span-6">
-                        {item.description}
-                      </p>
+                    <li key={item.id} className="min-w-0 px-3 py-4 sm:px-4">
+                      {/* Mobile layout */}
+                      <div className="flex min-w-0 items-start justify-between gap-3 sm:hidden">
+                        <div className="min-w-0 flex-1">
+                          <p className="break-words text-sm font-medium leading-5 text-fg">
+                            {item.description}
+                          </p>
+                          <p className="mt-1 text-xs text-fg-muted">
+                            {item.quantity} × {formatOrderAmount(item.unit_price_paisa)}
+                          </p>
+                        </div>
 
-                      <p className="col-span-8 text-fg-muted sm:hidden">
-                        {item.quantity} × {formatOrderAmount(item.unit_price_paisa)}
-                      </p>
+                        <p className="shrink-0 text-right text-sm font-semibold tabular-nums text-fg">
+                          {formatOrderAmount(item.line_total_paisa)}
+                        </p>
+                      </div>
 
-                      <p className="hidden text-right tabular-nums text-fg sm:col-span-2 sm:block">
-                        {item.quantity}
-                      </p>
-                      <p className="hidden text-right tabular-nums text-fg-muted sm:col-span-2 sm:block">
-                        {formatOrderAmount(item.unit_price_paisa)}
-                      </p>
+                      {/* Desktop and tablet layout */}
+                      <div className="hidden min-w-0 grid-cols-12 items-center gap-2 text-sm sm:grid sm:gap-3">
+                        <p className="col-span-6 min-w-0 break-words font-medium text-fg">
+                          {item.description}
+                        </p>
 
-                      <p className="col-span-4 text-right font-semibold tabular-nums text-fg sm:col-span-2">
-                        {formatOrderAmount(item.line_total_paisa)}
-                      </p>
+                        <p className="col-span-2 text-right tabular-nums text-fg">
+                          {item.quantity}
+                        </p>
+
+                        <p className="col-span-2 text-right tabular-nums text-fg-muted">
+                          {formatOrderAmount(item.unit_price_paisa)}
+                        </p>
+
+                        <p className="col-span-2 min-w-0 break-all text-right font-semibold tabular-nums text-fg">
+                          {formatOrderAmount(item.line_total_paisa)}
+                        </p>
+                      </div>
                     </li>
                   ))}
                 </ul>
+
+                
               </div>
             )}
           </section>

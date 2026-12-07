@@ -146,84 +146,85 @@ function PublicLayout() {
       </div>
     </main>
 
-      
-      <footer className="border-t border-line bg-surface-alt">
-        <Container className="py-10 sm:py-12">
-          {/* Footer main content */}
-          <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-4">
+      {!authPage && (
+        <footer className="border-t border-line bg-surface-alt">
+          <Container className="py-10 sm:py-12">
+            {/* Footer main content */}
+            <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-4">
 
-            {/* Brand information */}
-            <div className="lg:col-span-2">
-              <Link to="/" className="inline-block">
-                <Logo />
-              </Link>
+              {/* Brand information */}
+              <div className="lg:col-span-2">
+                <Link to="/" className="inline-block">
+                  <Logo />
+                </Link>
 
-              <p className="mt-4 max-w-md text-sm leading-7 text-fg-muted">
-                GRAB 24 VENDINGS helps businesses explore vending machine
-                solutions, request quotations, and coordinate machine
-                purchases, delivery, and installation.
+                <p className="mt-4 max-w-md text-sm leading-7 text-fg-muted">
+                  GRAB 24 VENDINGS helps businesses explore vending machine
+                  solutions, request quotations, and coordinate machine
+                  purchases, delivery, and installation.
+                </p>
+              </div>
+
+              {/* Quick links */}
+              <div>
+                <h3 className="text-sm font-semibold text-fg">
+                  Quick Links
+                </h3>
+
+                <ul className="mt-4 space-y-3 text-sm text-fg-muted">
+                  <li>
+                    <Link to="/" className="transition-colors hover:text-accent">
+                      Home
+                    </Link>
+                  </li>
+                  <li>
+                    <Link to="/about" className="transition-colors hover:text-accent">
+                      About Us
+                    </Link>
+                  </li>
+                  <li>
+                    <Link to="/machines" className="transition-colors hover:text-accent">
+                      Vending Machines
+                    </Link>
+                  </li>
+                  <li>
+                    <Link to="/contact" className="transition-colors hover:text-accent">
+                      Contact Us
+                    </Link>
+                  </li>
+                </ul>
+              </div>
+
+              {/* Legal links */}
+              <div>
+                <h3 className="text-sm font-semibold text-fg">
+                  Information
+                </h3>
+
+                <ul className="mt-4 space-y-3 text-sm text-fg-muted">
+                  <li>
+                    <Link to="/terms" className="transition-colors hover:text-accent">
+                      Terms & Conditions
+                    </Link>
+                  </li>
+                  <li>
+                    <Link to="/privacy" className="transition-colors hover:text-accent">
+                      Privacy Policy
+                    </Link>
+                  </li>
+                </ul>
+              </div>
+            </div>
+
+            {/* Copyright */}
+            <div className="mt-10 border-t border-line pt-5">
+              <p className="text-center text-xs leading-6 text-fg-muted sm:text-sm">
+                © {new Date().getFullYear()} Grab24 Vendings. All rights reserved.
               </p>
             </div>
-
-            {/* Quick links */}
-            <div>
-              <h3 className="text-sm font-semibold text-fg">
-                Quick Links
-              </h3>
-
-              <ul className="mt-4 space-y-3 text-sm text-fg-muted">
-                <li>
-                  <Link to="/" className="transition-colors hover:text-accent">
-                    Home
-                  </Link>
-                </li>
-                <li>
-                  <Link to="/about" className="transition-colors hover:text-accent">
-                    About Us
-                  </Link>
-                </li>
-                <li>
-                  <Link to="/machines" className="transition-colors hover:text-accent">
-                    Vending Machines
-                  </Link>
-                </li>
-                <li>
-                  <Link to="/contact" className="transition-colors hover:text-accent">
-                    Contact Us
-                  </Link>
-                </li>
-              </ul>
-            </div>
-
-            {/* Legal links */}
-            <div>
-              <h3 className="text-sm font-semibold text-fg">
-                Information
-              </h3>
-
-              <ul className="mt-4 space-y-3 text-sm text-fg-muted">
-                <li>
-                  <Link to="/terms" className="transition-colors hover:text-accent">
-                    Terms & Conditions
-                  </Link>
-                </li>
-                <li>
-                  <Link to="/privacy" className="transition-colors hover:text-accent">
-                    Privacy Policy
-                  </Link>
-                </li>
-              </ul>
-            </div>
-          </div>
-
-          {/* Copyright */}
-          <div className="mt-10 border-t border-line pt-5">
-            <p className="text-center text-xs leading-6 text-fg-muted sm:text-sm">
-              © {new Date().getFullYear()} Grab24 Vendings. All rights reserved.
-            </p>
-          </div>
-        </Container>
-      </footer>
+          </Container>
+        </footer>
+      )}
     </div>
   )
 }
