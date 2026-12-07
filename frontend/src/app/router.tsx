@@ -6,11 +6,14 @@ import AdminLayout from "../components/layout/AdminLayout";
 
 //Public Pages
 import HomePage from "../features/public/home/HomePage";
+import AboutPage from '../features/public/about/AboutPage';
 import MachineCatalogPage from "../features/public/machine-catalog/MachineCatalogPage";
 import MachineDetailsPage from "../features/public/machine-details/MachineDetailsPage";
 import ContactPage from "../features/public/contact/ContactPage";
 import EnquiryPage from "../features/public/enquiries/EnquiryPage";
 import NotFoundPage from "../features/public/not-found/NotFoundPage";
+import PrivacyPage from "../features/public/privacy/PrivacyPage";
+import TermsPage from "../features/public/terms-conditions/TermsPage";
 
 //Authentication
 import ProtectedRoute from "../features/auth/components/ProtectedRoute";
@@ -67,6 +70,7 @@ export const router = createBrowserRouter([
     element: <PublicLayout />,
     children: [
       { path: "/", element: <HomePage /> },
+      { path: "/about", element: <AboutPage /> },
       { path: "/machines", element: <MachineCatalogPage /> },
       {
         path: "/machines/:machineId",
@@ -76,6 +80,8 @@ export const router = createBrowserRouter([
       { path: "/enquiries/new", element: <EnquiryPage />,},
       { path: "/login", element: <LoginPage /> },
       { path: "/register", element: <RegisterPage /> },
+      { path: "/privacy", element: <PrivacyPage /> },
+      { path: "/terms", element: <TermsPage /> },
     ],
   },
   {

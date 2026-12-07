@@ -10,6 +10,7 @@ import AccountDropdown from './AccountDropdown'
 
 const links = [
   { to: '/', label: 'Home', end: true },
+    { to: '/about', label: 'About' },
   { to: '/machines', label: 'Vending Machines' },
   { to: '/contact', label: 'Contact' },
 ]
@@ -17,7 +18,7 @@ const links = [
 function navClass({ isActive }: { isActive: boolean }) {
   return `relative px-3 py-2 text-base font-medium transition-colors hover:text-accent ${
     isActive
-      ? 'text-accent after:absolute after:inset-x-3 after:-bottom-1 after:h-0.5 after:rounded-full after:bg-accent'
+      ? 'text-accent after:absolute after:inset-x-3 after:-bottom-0 after:h-0.5 after:rounded-full after:bg-accent'
       : 'text-fg'
   }`
 }
@@ -66,11 +67,11 @@ function PublicLayout() {
         }`}
       >
         <nav aria-label="Main">
-          <Container className="flex h-16 items-center justify-between">
+          <Container className="flex h-16 min-w-0 items-center justify-between gap-2">
             <Link
               to="/"
               onClick={closeMenu}
-              className="rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-red"
+              className="shrink-0 rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-red"
             >
               <Logo />
             </Link>
@@ -84,20 +85,36 @@ function PublicLayout() {
               ))}
             </div>
 
-            <div className="flex items-center gap-1">
+            <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
               <ThemeToggle />
-              {user ? <AccountDropdown key={pathname} /> : !isLoading && (
-                <Link to="/login" onClick={closeMenu} className={buttonStyles({ size: 'sm' })}>Log in</Link>
+
+              {user ? (
+                <AccountDropdown key={pathname} />
+              ) : (
+                !isLoading && (
+                  <Link
+                    to="/login"
+                    onClick={closeMenu}
+                    className={buttonStyles({ size: 'sm' })}
+                  >
+                    Log in
+                  </Link>
+                )
               )}
+
               <button
                 type="button"
                 onClick={() => setMenuOpen((open) => !open)}
                 aria-expanded={menuOpen}
                 aria-controls="mobile-menu"
                 aria-label={menuOpen ? 'Close menu' : 'Open menu'}
-                className="rounded-md p-2 text-fg-muted hover:bg-hover hover:text-fg md:hidden"
+                className="shrink-0 rounded-md p-2 text-fg-muted hover:bg-hover hover:text-fg md:hidden"
               >
-                {menuOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
+                {menuOpen ? (
+                  <X className="h-6 w-6" />
+                ) : (
+                  <Menu className="h-6 w-6" />
+                )}
               </button>
             </div>
           </Container>
@@ -129,9 +146,82 @@ function PublicLayout() {
       </div>
     </main>
 
+      
       <footer className="border-t border-line bg-surface-alt">
-        <Container className="py-4 text-center text-sm text-fg-muted">
-          © {new Date().getFullYear()} Grab24. All rights reserved.
+        <Container className="py-10 sm:py-12">
+          {/* Footer main content */}
+          <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-4">
+
+            {/* Brand information */}
+            <div className="lg:col-span-2">
+              <Link to="/" className="inline-block">
+                <Logo />
+              </Link>
+
+              <p className="mt-4 max-w-md text-sm leading-7 text-fg-muted">
+                GRAB 24 VENDINGS helps businesses explore vending machine
+                solutions, request quotations, and coordinate machine
+                purchases, delivery, and installation.
+              </p>
+            </div>
+
+            {/* Quick links */}
+            <div>
+              <h3 className="text-sm font-semibold text-fg">
+                Quick Links
+              </h3>
+
+              <ul className="mt-4 space-y-3 text-sm text-fg-muted">
+                <li>
+                  <Link to="/" className="transition-colors hover:text-accent">
+                    Home
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/about" className="transition-colors hover:text-accent">
+                    About Us
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/machines" className="transition-colors hover:text-accent">
+                    Vending Machines
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/contact" className="transition-colors hover:text-accent">
+                    Contact Us
+                  </Link>
+                </li>
+              </ul>
+            </div>
+
+            {/* Legal links */}
+            <div>
+              <h3 className="text-sm font-semibold text-fg">
+                Information
+              </h3>
+
+              <ul className="mt-4 space-y-3 text-sm text-fg-muted">
+                <li>
+                  <Link to="/terms" className="transition-colors hover:text-accent">
+                    Terms & Conditions
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/privacy" className="transition-colors hover:text-accent">
+                    Privacy Policy
+                  </Link>
+                </li>
+              </ul>
+            </div>
+          </div>
+
+          {/* Copyright */}
+          <div className="mt-10 border-t border-line pt-5">
+            <p className="text-center text-xs leading-6 text-fg-muted sm:text-sm">
+              © {new Date().getFullYear()} Grab24 Vendings. All rights reserved.
+            </p>
+          </div>
         </Container>
       </footer>
     </div>

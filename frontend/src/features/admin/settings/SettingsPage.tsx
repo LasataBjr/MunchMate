@@ -23,13 +23,20 @@ import type {
 } from "./types/settings.types";
 
 // Some installations ship the optional browser notification adapters.
-const loadFirebase = import.meta.glob<{ requestFCMToken(): Promise<string> }>(
+const firebaseModules = import.meta.glob<{ requestFCMToken(): Promise<string> }>(
   "../../../lib/firebase.ts",
-)["../../../lib/firebase.ts"];
-const loadNotifications = import.meta.glob<{
+);
+const notificationModules = import.meta.glob<{
   registerNotificationToken(token: string): Promise<{ message?: string }>;
-}>("../../../services/api/notification.api.ts")["../../../services/api/notification.api.ts"];
-const notificationsAvailable = Boolean(loadFirebase && loadNotifications);
+}>("../../../services/api/notification.api.ts");
+
+const firebasePath = "../../../lib/firebase.ts";
+const notificationPath = "../../../services/api/notification.api.ts";
+const notificationsAvailable =
+  Object.prototype.hasOwnProperty.call(firebaseModules, firebasePath) &&
+  Object.prototype.hasOwnProperty.call(notificationModules, notificationPath);
+const loadFirebase = firebaseModules[firebasePath];
+const loadNotifications = notificationModules[notificationPath];
 
 function SettingsPage() {
   usePageTitle("Settings");
