@@ -1,6 +1,6 @@
 
 import { Link } from 'react-router-dom'
-import { ArrowLeft, FileText } from 'lucide-react'
+import { FileText } from 'lucide-react'
 
 import Container from '../../../components/layout/Container'
 import PageHeader from '../../../components/layout/PageHeader'
@@ -128,7 +128,7 @@ function TermsPage() {
         }
         description="Please review the terms that apply when browsing our website, requesting quotations, purchasing vending machines, and using our services."
       />
-      
+
       <Container className="py-10 sm:py-14">
         <div className="mx-auto max-w-4xl rounded-xl border border-line bg-card p-5 shadow-sm sm:p-8 lg:p-10">
           <div className="space-y-9">

@@ -1,6 +1,6 @@
 
 import { Link } from 'react-router-dom'
-import { ArrowLeft, ShieldCheck } from 'lucide-react'
+import { ShieldCheck } from 'lucide-react'
 
 import Container from '../../../components/layout/Container'
 import PageHeader from '../../../components/layout/PageHeader'

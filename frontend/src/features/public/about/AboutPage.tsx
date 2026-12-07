@@ -1,6 +1,4 @@
-import { Link } from 'react-router-dom'
 import {
-  ArrowRight,
   Boxes,
   Building2,
   CheckCircle2,
@@ -15,7 +13,6 @@ import {
 import Reveal from '../../../components/ui/Reveal'
 import Container from '../../../components/layout/Container'
 import PageHeader from '../../../components/layout/PageHeader'
-import { buttonStyles } from '../../../components/ui/Button'
 import { siteInfo } from '../../../config/site'
 import { usePageTitle } from '../../../utils/usePageTitle'
 
