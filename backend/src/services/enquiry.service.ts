@@ -77,7 +77,12 @@ export function createEnquiry(input: CreateEnquiryInput, customerId: number) {
         INNER JOIN customers AS c
           ON c.id = e.customer_id
         WHERE e.id = ?
-      `).get(enquiryId) as Record<string, unknown>;
+      `).get(enquiryId) as {
+        enquiry_number: string;
+        customer_name: string;
+        email: string | null;
+        message: string | null;
+      };
 
       const items = db.prepare(`
         SELECT
@@ -92,7 +97,7 @@ export function createEnquiry(input: CreateEnquiryInput, customerId: number) {
           ON mm.id = ei.machine_model_id
         WHERE ei.enquiry_id = ?
         ORDER BY ei.id ASC
-      `).all(enquiryId);
+      `).all(enquiryId) as { machine_name: string; quantity: number; notes: string | null }[];
 
       return { ...enquiry, items,};
     }
@@ -148,7 +153,12 @@ export function getEnquiryById(id: number) {
     INNER JOIN customers AS c
       ON c.id = e.customer_id
     WHERE e.id = ?
-  `).get(id);
+  `).get(id) as {
+    enquiry_number: string;
+    customer_name: string;
+    email: string | null;
+    message: string | null;
+  } | undefined;
 
   // Return null if the enquiry does not exist.
   if (!enquiry) {
@@ -169,7 +179,7 @@ export function getEnquiryById(id: number) {
       ON mm.id = ei.machine_model_id
     WHERE ei.enquiry_id = ?
     ORDER BY ei.id ASC
-  `).all(id);
+  `).all(id) as { machine_name: string; quantity: number; notes: string | null }[];
 
   return {
     ...enquiry,

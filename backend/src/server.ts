@@ -24,7 +24,7 @@ import installationRoutes from "./routes/installation.routes.js";
 import settingsRoutes from "./routes/settings.routes.js";
 import notificationRoutes from "./routes/notifications.routes.js";
 import contactRoutes from "./routes/contact.routes.js";
-
+import { deliverQueuedEnquiryEmails } from "./services/enquiry-email-queue.js";
 
 // Create Express application
 const app = express();
@@ -88,7 +88,10 @@ const tables = db.prepare(`SELECT name FROM sqlite_master WHERE type = 'table'`)
 console.log("Database tables:", tables);
 
 // Start server
-app.listen({ port: env.PORT, host: env.NODE_ENV === "development" ? "127.0.0.1" : undefined }, () => {
+app.listen({ port: env.PORT, host: env.NODE_ENV === "development" ? "127.0.0.1" : undefined }, (error) => {
+  if (error) throw error;
+  void deliverQueuedEnquiryEmails();
+  setInterval(() => void deliverQueuedEnquiryEmails(), 15000).unref();
   console.log(`Server running on port ${env.PORT}`);
   console.log("Database path:", env.DB_PATH);
 });

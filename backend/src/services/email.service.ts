@@ -1,5 +1,6 @@
 import nodemailer from "nodemailer";
 import { env } from "../config/env.js";
+import type { getEnquiryById } from "./enquiry.service.js";
 
 type ContactNotification = {
   id: number;
@@ -13,9 +14,27 @@ type NotificationResult =
   | { status: "not_configured" }
   | { status: "failed"; error: string };
 
-export async function sendContactNotification(
-  contact: ContactNotification,
-): Promise<NotificationResult> {
+export function sendContactNotification(contact: ContactNotification) {
+  return sendAdminEmail(
+    contact.email,
+    `MunchMate contact message #${contact.id}`,
+    `From: ${contact.name} <${contact.email}>\n\n${contact.message}`,
+  );
+}
+
+export function sendEnquiryNotification(enquiry: NonNullable<ReturnType<typeof getEnquiryById>>) {
+  const machines = enquiry.items.map(({ quantity, machine_name, notes }) =>
+    `${quantity} × ${machine_name}${notes ? ` — ${notes}` : ""}`,
+  );
+  const body = [
+    `From: ${enquiry.customer_name}${enquiry.email ? ` <${enquiry.email}>` : ""}`,
+    machines.join("\n"),
+    enquiry.message,
+  ].filter(Boolean).join("\n\n");
+  return sendAdminEmail(enquiry.email, `Grab24 enquiry ${enquiry.enquiry_number}`, body);
+}
+
+async function sendAdminEmail(replyTo: string | null, subject: string, text: string): Promise<NotificationResult> {
   const recipient = env.CONTACT_NOTIFICATION_EMAIL ?? env.SMTP_USER;
 
   if (!env.SMTP_USER || !env.SMTP_PASS || !recipient) {
@@ -27,19 +46,23 @@ export async function sendContactNotification(
       host: env.SMTP_HOST,
       port: env.SMTP_PORT,
       secure: env.SMTP_PORT === 465,
+      connectionTimeout: 15000,
+      greetingTimeout: 15000,
+      socketTimeout: 30000,
       auth: { user: env.SMTP_USER, pass: env.SMTP_PASS },
     });
 
     await transport.sendMail({
       from: env.SMTP_USER,
       to: recipient,
-      replyTo: contact.email,
-      subject: `MunchMate contact message #${contact.id}`,
-      text: `From: ${contact.name} <${contact.email}>\n\n${contact.message}`,
+      ...(replyTo && { replyTo }),
+      subject,
+      text,
     });
 
     return { status: "sent" };
-  } catch {
-    return { status: "failed", error: "Email notification could not be sent." };
+  } catch (error) {
+    const code = error && typeof error === "object" && "code" in error ? String(error.code) : "";
+    return { status: "failed", error: /^[A-Z0-9_]{1,32}$/.test(code) ? code : "SMTP_ERROR" };
   }
 }
