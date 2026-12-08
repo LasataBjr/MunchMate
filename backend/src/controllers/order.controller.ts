@@ -47,7 +47,14 @@ export function getOrderByIdController(req: Request, res: Response) {
 }
 
 export function getMyOrdersController(_req: Request, res: Response) {
-  const customerId = res.locals.authUser.customer_id as number;
+  const customerId = res.locals.authUser.customer_id;
+
+  if (typeof customerId !== "number") {
+    return res.status(403).json({
+      success: false,
+      message: "Customer account is not properly configured",
+    });
+  }
 
   const orders = getMyOrders(customerId);
 

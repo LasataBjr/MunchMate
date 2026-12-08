@@ -23,6 +23,12 @@ export function initiatePaymentController(req: Request, res: Response) {
   }
 
   const customerId = res.locals.authUser.customer_id;
+  if (typeof customerId !== "number") {
+    return res.status(403).json({
+      success: false,
+      message: "Customer account is not properly configured",
+    });
+  }
   const orderId = Number(req.params.orderId);
 
   if (!Number.isSafeInteger(orderId) || orderId <= 0) {
@@ -60,6 +66,12 @@ export function initiatePaymentController(req: Request, res: Response) {
 // Initiate a Fonepay payment returns the payment details and QR code if successful
 export async function initiateFonepayPaymentController(req: Request, res: Response) {
   const customerId = res.locals.authUser.customer_id;
+  if (typeof customerId !== "number") {
+    return res.status(403).json({
+      success: false,
+      message: "Customer account is not properly configured",
+    });
+  }
   const orderId = Number(req.params.orderId);
 
   if (!Number.isSafeInteger(orderId) || orderId <= 0) {
@@ -113,6 +125,14 @@ export async function initiateFonepayPaymentController(req: Request, res: Respon
 // Check the status of a Fonepay payment
 export async function checkFonepayPaymentStatusController(req: Request, res: Response) {
   const customerId = res.locals.authUser.customer_id;
+
+  if (typeof customerId !== "number") {
+    return res.status(403).json({
+      success: false,
+      message: "Customer account is not properly configured",
+    });
+  }
+
   const paymentId = Number(req.params.paymentId);
 
   if (!Number.isSafeInteger(paymentId) || paymentId <= 0) {
@@ -167,6 +187,13 @@ export async function checkFonepayPaymentStatusController(req: Request, res: Res
 export function getCustomerPaymentsController( _req: Request, res: Response) {
   const customerId = res.locals.authUser.customer_id;
 
+  if (typeof customerId !== "number") {
+    return res.status(403).json({
+      success: false,
+      message: "Customer account is not properly configured",
+    });
+  }
+
   const payments = getCustomerPayments(customerId);
 
   return res.status(200).json({
@@ -197,6 +224,13 @@ export function simulatePaymentController(req: Request, res: Response) {
   }
 
   const customerId = res.locals.authUser.customer_id;
+
+  if (typeof customerId !== "number") {
+    return res.status(403).json({
+      success: false,
+      message: "Customer account is not properly configured",
+    });
+  }
   const paymentId = Number(req.params.paymentId);
 
   if (!Number.isSafeInteger(paymentId) || paymentId <= 0) {
@@ -243,6 +277,12 @@ export function getCustomerPaymentQrController(
   res: Response
 ) {
   const customerId = res.locals.authUser.customer_id;
+  if (typeof customerId !== "number") {
+    return res.status(403).json({
+      success: false,
+      message: "Customer account is not properly configured",
+    });
+  }
   const paymentId = Number(req.params.paymentId);
 
   if (!Number.isSafeInteger(paymentId) || paymentId <= 0) {
