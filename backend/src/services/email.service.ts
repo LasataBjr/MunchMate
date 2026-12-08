@@ -54,7 +54,6 @@ async function sendAdminEmail(replyTo: string | null, subject: string, text: str
       auth: { user: env.SMTP_USER, pass: env.SMTP_PASS },
     });
 
-  try {
     await transport.sendMail({
       from: env.SMTP_USER,
       to: recipient,

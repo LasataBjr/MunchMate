@@ -1,7 +1,9 @@
 
 import { useState, type FormEvent } from "react";
 import { Info, CheckCircle2, AlertCircle, Send } from "lucide-react";
+import { isAxiosError } from "axios";
 
+import { useAuth } from "../../../../app/providers/AuthProvider";
 import Button from "../../../../components/ui/Button";
 import { api } from "../../../../lib/api";
 
@@ -10,32 +12,20 @@ const inputClass =
   "focus:border-brand-red focus:outline-none focus:ring-2 focus:ring-brand-red/20 " +
   "disabled:cursor-not-allowed disabled:bg-surface-alt disabled:text-fg-muted";
 
-interface ContactFormData {
+interface ContactMessageFormProps {
   name: string;
   email: string;
-  message: string;
 }
 
-function ContactMessageForm() {
-  const [formData, setFormData] = useState<ContactFormData>({
-    name: "",
-    email: "",
-    message: "",
-  });
-
+function ContactMessageForm({ name, email }: ContactMessageFormProps) {
+  const { clearSession } = useAuth();
+  const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
   const [successMessage, setSuccessMessage] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
 
-  function handleChange(
-    event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
-  ) {
-    const { name, value } = event.target;
-
-    setFormData((current) => ({
-      ...current,
-      [name]: value,
-    }));
+  function handleChange(event: React.ChangeEvent<HTMLTextAreaElement>) {
+    setMessage(event.target.value);
 
     setSuccessMessage("");
     setErrorMessage("");
@@ -49,21 +39,14 @@ function ContactMessageForm() {
     setSuccessMessage("");
     setErrorMessage("");
 
-    const name = formData.name.trim();
-    const email = formData.email.trim();
-    const message = formData.message.trim();
+    const trimmedMessage = message.trim();
 
-    if (name.length < 2) {
-      setErrorMessage("Please enter a name with at least 2 characters.");
-      return;
-    }
-
-    if (message.length < 10) {
+    if (trimmedMessage.length < 10) {
       setErrorMessage("Your message must contain at least 10 characters.");
       return;
     }
 
-    if (name.length > 100 || email.length > 254 || message.length > 5000) {
+    if (trimmedMessage.length > 5000) {
       setErrorMessage("Your message exceeds the allowed length.");
       return;
     }
@@ -71,40 +54,24 @@ function ContactMessageForm() {
     try {
       setLoading(true);
 
-      const response = await api.post("/contact", {
-        name,
-        email,
-        message,
-      });
+      const response = await api.post("/contact", { message: trimmedMessage });
 
       setSuccessMessage(
         response.data.message ||
           "Your message has been received successfully. Thank you for contacting us!",
       );
 
-      setFormData({
-        name: "",
-        email: "",
-        message: "",
-      });
+      setMessage("");
     } catch (error: unknown) {
       console.error("Contact form submission failed:", error);
 
-      if (
-        typeof error === "object" &&
-        error !== null &&
-        "response" in error
-      ) {
-        const apiError = error as {
-          response?: {
-            data?: {
-              message?: string;
-            };
-          };
-        };
-
+      if (isAxiosError(error) && error.response) {
+        if (error.response.status === 401) {
+          clearSession();
+          return;
+        }
         setErrorMessage(
-          apiError.response?.data?.message ||
+          error.response.data?.message ||
             "Unable to send your message. Please try again.",
         );
       } else {
@@ -129,8 +96,7 @@ function ContactMessageForm() {
       <div className="mt-4 flex items-start gap-3 rounded-lg bg-surface-alt p-3 text-sm text-fg-muted">
         <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
         <p>
-          Have a question about our vending machines or services? Fill out the
-          form below and our team will receive your message.
+          Our team will reply to the email address on your customer account.
         </p>
       </div>
 
@@ -166,15 +132,9 @@ function ContactMessageForm() {
 
             <input
               id="contact-name"
-              name="name"
               type="text"
-              autoComplete="name"
-              required
-              minLength={2}
-              maxLength={100}
-              value={formData.name}
-              onChange={handleChange}
-              placeholder="Enter your full name"
+              value={name}
+              readOnly
               className={inputClass}
             />
           </div>
@@ -189,14 +149,9 @@ function ContactMessageForm() {
 
             <input
               id="contact-email"
-              name="email"
               type="email"
-              autoComplete="email"
-              required
-              maxLength={254}
-              value={formData.email}
-              onChange={handleChange}
-              placeholder="you@example.com"
+              value={email}
+              readOnly
               className={inputClass}
             />
           </div>
@@ -216,14 +171,14 @@ function ContactMessageForm() {
               required
               minLength={10}
               maxLength={5000}
-              value={formData.message}
+              value={message}
               onChange={handleChange}
               placeholder="How can we help you?"
               className={`${inputClass} resize-y`}
             />
 
             <p className="mt-1 text-right text-xs text-fg-muted">
-              {formData.message.length}/5000 characters
+              {message.length}/5000 characters
             </p>
           </div>
 

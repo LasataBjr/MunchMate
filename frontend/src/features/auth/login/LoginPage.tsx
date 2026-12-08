@@ -24,7 +24,6 @@ function LoginPage() {
   const [error, setError] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
 
-  // Only allow redirects back into the customer portal.
   type LoginLocationState = {
     from?: { pathname?: string; search?: string; hash?: string }
     message?: string
@@ -45,6 +44,8 @@ function LoginPage() {
 
       if (user.role === "Admin") {
         navigate("/admin", { replace: true });
+      } else if (user.role === 'Customer' && previousLocation?.pathname === '/contact') {
+        navigate('/contact', { replace: true });
       } else {
         navigate("/customer", { replace: true });
       }

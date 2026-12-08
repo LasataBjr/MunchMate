@@ -14,8 +14,7 @@ import {
 
 const router = Router();
 
-// Public contact submission.
-router.post("/", createContactMessageController);
+router.post("/", requireAuth, requireRole("Customer"), createContactMessageController);
 
 // Admin-only contact management.
 router.get("/admin", requireAuth, requireRole("Admin"), getAllContactMessagesController);

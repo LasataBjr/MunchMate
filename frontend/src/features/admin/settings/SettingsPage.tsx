@@ -308,6 +308,8 @@ function SettingsPage() {
       </SettingsSection>}
 
 
+      {!notificationsAvailable && <p className="text-sm text-fg-muted">Browser push notifications are unavailable.</p>}
+
       {/* Password changes are independent of general settings. */}
       <ChangePasswordForm />
     </div>
