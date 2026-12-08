@@ -22,6 +22,7 @@ import deliveryRoutes from "./routes/delivery.routes.js";
 import installationRoutes from "./routes/installation.routes.js";
 import settingsRoutes from "./routes/settings.routes.js";
 import contactRoutes from "./routes/contact.routes.js";
+import notificationRoutes from "./routes/notifications.routes.js";
 import { deliverQueuedEnquiryEmails } from "./services/enquiry-email-queue.js";
 
 // Create Express application
@@ -69,6 +70,7 @@ app.use("/api/quotations", quotationRoutes);
 app.use("/api/orders", orderRoutes);
 app.use("/api/payments", paymentRoutes);
 app.use("/api/inventory", inventoryRoutes);
+app.use("/api/notifications", notificationRoutes);
 app.use("/api/deliveries", deliveryRoutes);
 app.use("/api/installations", installationRoutes);
 
