@@ -52,7 +52,7 @@ function FeaturedMachines() {
         {/* Section heading */}
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <h2 className="text-2xl font-bold tracking-tight text-fg sm:text-3xl">
+            <h2 className="text-2xl font-bold tracking-tight text-accent sm:text-3xl">
               Featured machines
             </h2>
 

@@ -1,7 +1,8 @@
-
 import { Link } from 'react-router-dom'
 import { Check, Wrench } from 'lucide-react'
 import Container from '../../../../components/layout/Container'
+// Adjust this path to wherever your Button file lives
+import { buttonStyles } from '../../../../components/ui/Button'
 
 const perks = [
   'Track enquiries, quotations and orders in your account',
@@ -56,17 +57,18 @@ function CallToAction() {
           </p>
 
           <div className="mt-8 flex flex-wrap gap-3">
-            <Link to="/enquiries/new"
-              className="rounded-md bg-white px-6 py-3 font-semibold text-brand-red transition-colors hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            <Link
+              to="/enquiries/new"
+              className={buttonStyles({ variant: 'light', size: 'lg' })}
             >
               Request a Quotation
             </Link>
 
-            <Link to="/machines"
-              className="rounded-md border border-white px-6 py-3 font-semibold text-white transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            <Link
+              to="/machines"
+              className={buttonStyles({ variant: 'glass', size: 'lg' })}
             >
-              Explore Machines  
-              
+              Explore Machines
             </Link>
           </div>
         </div>
