@@ -3,7 +3,6 @@ import express from "express";
 import cors from "cors";
 import helmet from "helmet";
 import { env } from "./config/env.js";
-import "./config/firebaseAdmin.js";
 import { db } from "./database/connection.js";
 import cookieParser from "cookie-parser";
 import path from "node:path";
@@ -22,7 +21,6 @@ import inventoryRoutes from "./routes/inventory.routes.js";
 import deliveryRoutes from "./routes/delivery.routes.js";
 import installationRoutes from "./routes/installation.routes.js";
 import settingsRoutes from "./routes/settings.routes.js";
-import notificationRoutes from "./routes/notifications.routes.js";
 import contactRoutes from "./routes/contact.routes.js";
 import { deliverQueuedEnquiryEmails } from "./services/enquiry-email-queue.js";
 
@@ -62,7 +60,6 @@ app.use(cookieParser()); // Parse cookies from incoming requests
 app.use("/api/auth", authRoutes);
 app.use("/api/staff", staffRoutes);
 app.use("/api/settings", settingsRoutes);
-app.use("/api/notifications", notificationRoutes);
 app.use("/api/dashboard", dashboardRoutes);
 app.use("/api/customers", customerRoutes);
 app.use("/api/machines", machineRoutes);

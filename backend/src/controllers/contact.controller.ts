@@ -46,7 +46,8 @@ export async function createContactMessageController(req: Request, res: Response
     }
 
     // Save the message first.
-    const contactMessage = createContactMessage(validation.data);
+    const { name, email } = res.locals.authUser as { name: string; email: string };
+    const contactMessage = createContactMessage({ name, email, message: validation.data.message });
 
     if (!contactMessage) {
       return res.status(500).json({
