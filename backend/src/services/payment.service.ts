@@ -2,7 +2,7 @@
 import { randomBytes } from "node:crypto";
 import { db } from "../database/connection.js";
 import { checkFonepayStatus, createFonepayPrn, FonepayPreflightError, generateFonepayQr, getFonepayConfig, } from "./providers/fonepay.provider.js";
-import { reserveOrderInventory } from "./inventory.service.js";
+import { canHoldOrderStock, reserveOrderInventory } from "./inventory.service.js";
 
 type PaymentMethod = "qr" | "mobile_banking";
 type FonepayInitiationResult =
@@ -19,6 +19,7 @@ type FonepayInitiationResult =
         | "ORDER_ALREADY_PAID"
         | "ORDER_CANCELLED"
         | "PAYMENT_AMOUNT_INVALID"
+        | "OUT_OF_STOCK"
         | "PAYMENT_PROVIDER_CONFLICT"
         | "PAYMENT_ALREADY_PROCESSING"
         | "FONEPAY_NOT_CONFIGURED"
@@ -53,6 +54,7 @@ type PaymentInitiationResult =
         | "ORDER_ALREADY_PAID"
         | "ORDER_CANCELLED"
         | "PAYMENT_AMOUNT_INVALID"
+        | "OUT_OF_STOCK"
         | "PAYMENT_PROVIDER_CONFLICT";
     };
 
@@ -105,6 +107,10 @@ export function initiatePayment(orderId: number, customerId: number, paymentMeth
         } as const;
     }
 
+    if (!canHoldOrderStock(order.id)) {
+      return { success: false, code: "OUT_OF_STOCK" } as const;
+    }
+
     const providerReference =
       `DEV-${Date.now()}-${randomBytes(8).toString("hex").toUpperCase()}`;
 
@@ -134,7 +140,7 @@ export function initiatePayment(orderId: number, customerId: number, paymentMeth
     return { success: true, payment, reused: false } as const;
   });
 
-  return transaction();
+  return transaction.immediate();
 }
 
 // Initiate a Fonepay payment returns the payment details and QR code if successful
@@ -208,6 +214,9 @@ export async function initiateFonepayPayment(orderId: number, customerId: number
 
     const config = getFonepayConfig();
     if (!config) return { success: false, code: "FONEPAY_NOT_CONFIGURED" } as const;
+    if (!canHoldOrderStock(order.id)) {
+      return { success: false, code: "OUT_OF_STOCK" } as const;
+    }
 
     const prn = createFonepayPrn();
 
@@ -240,7 +249,7 @@ export async function initiateFonepayPayment(orderId: number, customerId: number
     } as const;
   });
 
-  const created = transaction();
+  const created = transaction.immediate();
 
   if (!created.success) return created;
 
@@ -418,8 +427,7 @@ export async function checkFonepayPaymentStatus(
     return { success: false, code: "PAYMENT_PROVIDER_INVALID" };
   }
 
-  // Attempt inventory reservation separately from payment confirmation.
-  // This is safe to retry because the inventory service prevents duplicates.
+  // A completed payment from an older deployment can still need a reservation.
   const tryReserveInventory = () => {
     try {
       const reservation = reserveOrderInventory(payment.order_id);
@@ -523,8 +531,7 @@ export async function checkFonepayPaymentStatus(
     };
   }
 
-  // Only update payment and order here.
-  // Do NOT reserve inventory inside this transaction.
+  // Convert the pending quantity hold into a reservation in the same write.
   const transaction = db.transaction(() => {
     const current = db.prepare(`
       SELECT
@@ -585,6 +592,24 @@ export async function checkFonepayPaymentStatus(
       return { success: false, code: "ORDER_ALREADY_PAID" } as const;
     }
 
+    if (providerResult.paymentStatus === "expired") {
+      db.prepare(`
+        UPDATE payments SET status = 'expired', failure_reason = 'Fonepay confirmed expiry'
+        WHERE id = ? AND status = 'pending'
+      `).run(payment.id);
+      db.prepare(`
+        UPDATE orders SET payment_status = 'unpaid', updated_at = CURRENT_TIMESTAMP
+        WHERE id = ? AND payment_status = 'pending'
+      `).run(payment.order_id);
+      return {
+        success: true,
+        paymentStatus: "failed",
+        paymentId: payment.id,
+        orderId: payment.order_id,
+        transactionId: null,
+      } as const;
+    }
+
     if (!providerResult.transactionId) {
       return { success: false, code: "PAYMENT_STATE_CONFLICT" } as const;
     }
@@ -614,6 +639,11 @@ export async function checkFonepayPaymentStatus(
       throw new Error("PAYMENT_STATE_CONFLICT");
     }
 
+    const reservation = reserveOrderInventory(payment.order_id);
+    if (!reservation.success) {
+      console.warn("[Confirmed payment awaiting stock]", { orderId: payment.order_id, code: reservation.code });
+    }
+
     return {
       success: true,
       paymentStatus: "successful",
@@ -624,15 +654,7 @@ export async function checkFonepayPaymentStatus(
   });
 
   try {
-    // This call commits the payment and order updates first.
-    const result = transaction();
-
-    // Reserve stock only after the payment transaction has committed.
-    if (result.success && result.paymentStatus === "successful") {
-      tryReserveInventory();
-    }
-
-    return result;
+    return transaction.immediate();
   } catch (error) {
     if (
       error instanceof Error &&
@@ -648,6 +670,34 @@ export async function checkFonepayPaymentStatus(
   }
 }
 
+let lastReconciledPaymentId = 0;
+let reconcilingFonepay = false;
+
+// Check one pending attempt per tick, even if the customer closes checkout.
+export async function reconcilePendingFonepayPayment() {
+  if (reconcilingFonepay || !getFonepayConfig()) return;
+  reconcilingFonepay = true;
+
+  try {
+    const next = db.prepare(`
+      SELECT p.id, o.customer_id FROM payments p
+      JOIN orders o ON o.id = p.order_id
+      WHERE p.provider = 'fonepay' AND p.status = 'pending'
+        AND p.initiated_at <= datetime('now', '-1 minute')
+        AND o.payment_status = 'pending' AND o.status <> 'cancelled'
+      ORDER BY CASE WHEN p.id > ? THEN 0 ELSE 1 END, p.id
+      LIMIT 1
+    `).get(lastReconciledPaymentId) as { id: number; customer_id: number } | undefined;
+    if (!next) return;
+
+    lastReconciledPaymentId = next.id;
+    await checkFonepayPaymentStatus(next.id, next.customer_id);
+  } catch {
+    console.warn("[Fonepay] Pending payment could not be verified. Its stock hold is retained.");
+  } finally {
+    reconcilingFonepay = false;
+  }
+}
 
 // Simulate a payment for development purposes only
 type SimulationResult =
@@ -665,8 +715,6 @@ type SimulationResult =
 
 
 export function simulatePayment(paymentId: number, customerId: number, outcome: SimulationOutcome): SimulationResult {
-  let confirmedOrderId: number | null = null;
-
   const transaction = db.transaction(() => {
     const payment = db.prepare(`
       SELECT
@@ -750,9 +798,11 @@ export function simulatePayment(paymentId: number, customerId: number, outcome: 
       throw new Error("PAYMENT_STATE_CONFLICT");
     }
 
-    // Reserve inventory only after a successful simulated payment.
     if (outcome === "successful") {
-      confirmedOrderId = payment.order_id;
+      const reservation = reserveOrderInventory(payment.order_id);
+      if (!reservation.success) {
+        console.warn("[Simulated payment awaiting stock]", { orderId: payment.order_id, code: reservation.code });
+      }
     }
 
     const updatedPayment = db.prepare(`
@@ -771,31 +821,7 @@ export function simulatePayment(paymentId: number, customerId: number, outcome: 
     } as const;
   });
 
-  const result = transaction();
-
-  // Reserve inventory only after the payment transaction commits.
-  if (result.success && confirmedOrderId !== null) {
-    try {
-      const reservation = reserveOrderInventory(confirmedOrderId);
-
-      if (!reservation.success) {
-        console.warn("[Simulated payment confirmed but inventory was not reserved]", {
-          orderId: confirmedOrderId,
-          code: reservation.code,
-        });
-      }
-    } catch (inventoryError) {
-      console.error("[Simulated payment confirmed but inventory reservation failed]", {
-        orderId: confirmedOrderId,
-        error:
-          inventoryError instanceof Error
-            ? inventoryError.message
-            : "Unknown error",
-      });
-    }
-  }
-
-  return result;
+  return transaction.immediate();
 }
 
 

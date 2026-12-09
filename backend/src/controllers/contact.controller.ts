@@ -9,9 +9,7 @@ import {
   updateContactMessageStatus,
   type ContactMessageStatus,
 } from "../services/contact.service.js";
-
 import { sendContactNotification } from "../services/email.service.js";
-import { sendAdminNotification } from "../services/notifications.service.js";
 import { createContactMessageSchema } from "../validators/contact.validator.js";
 
 const contactStatuses = [
@@ -35,10 +33,7 @@ function getValidMessageId(value: string | string[]): number | null {
   return id;
 }
 
-export async function createContactMessageController(
-  req: Request,
-  res: Response,
-) {
+export async function createContactMessageController(req: Request, res: Response) {
   try {
     const validation = createContactMessageSchema.safeParse(req.body);
 
@@ -51,16 +46,8 @@ export async function createContactMessageController(
     }
 
     // Save the message first.
-    const { name, email } = res.locals.authUser as {
-      name: string;
-      email: string;
-    };
-
-    const contactMessage = createContactMessage({
-      name,
-      email,
-      message: validation.data.message,
-    });
+    const { name, email } = res.locals.authUser as { name: string; email: string };
+    const contactMessage = createContactMessage({ name, email, message: validation.data.message });
 
     if (!contactMessage) {
       return res.status(500).json({
@@ -89,27 +76,6 @@ export async function createContactMessageController(
       console.error("Failed to update contact email status:", error);
     }
 
-    // Attempt to send a browser push notification to Admin devices.
-    try {
-      const pushResult = await sendAdminNotification(
-        "New contact message",
-        `${contactMessage.name} sent a new contact message.`,
-        {
-          type: "contact_message",
-          contactMessageId: String(contactMessage.id),
-        },
-      );
-
-      console.log("Contact push notification result:", {
-        status: pushResult.status,
-        successCount: pushResult.successCount,
-        failureCount: pushResult.failureCount,
-      });
-    } catch (error) {
-      // Push delivery failure must not affect the visitor's submission.
-      console.error("Failed to send contact push notification:", error);
-    }
-
     // Confirm that the visitor's message was received.
     return res.status(201).json({
       success: true,
@@ -132,6 +98,7 @@ export async function createContactMessageController(
     });
   }
 }
+
 
 // GET /api/contact/admin
 export function getAllContactMessagesController(
@@ -215,10 +182,7 @@ export function getContactMessageByIdController(
 }
 
 // PATCH /api/contact/admin/:id/status
-export function updateContactMessageStatusController(
-  req: Request,
-  res: Response,
-) {
+export function updateContactMessageStatusController(req: Request, res: Response) {
   try {
     const id = getValidMessageId(req.params.id);
 
@@ -253,10 +217,7 @@ export function updateContactMessageStatusController(
       });
     }
 
-    const updateResult = updateContactMessageStatus(
-      id,
-      requestedStatus as ContactMessageStatus,
-    );
+    const updateResult = updateContactMessageStatus(id, requestedStatus as ContactMessageStatus,);
 
     if (updateResult.changes === 0) {
       return res.status(404).json({

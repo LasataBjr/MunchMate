@@ -18,8 +18,6 @@ const envSchema = z.object({
     .string()
     .min(32, "JWT secret must be at least 32 characters"),
 
-  FIREBASE_SERVICE_ACCOUNT_PATH: z.string().min(1).optional(),
-
   // Gmail SMTP configuration
   SMTP_HOST: z.string().default("smtp.gmail.com"),
   SMTP_PORT: z.coerce.number().int().positive().default(587),

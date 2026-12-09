@@ -1,3 +1,4 @@
+
 import nodemailer from "nodemailer";
 import { env } from "../config/env.js";
 import type { getEnquiryById } from "./enquiry.service.js";
@@ -38,6 +39,7 @@ async function sendAdminEmail(replyTo: string | null, subject: string, text: str
   const recipient = env.CONTACT_NOTIFICATION_EMAIL ?? env.SMTP_USER;
 
   if (!env.SMTP_USER || !env.SMTP_PASS || !recipient) {
+    console.warn("[Email] SMTP is not configured.");
     return { status: "not_configured" };
   }
 
