@@ -285,7 +285,7 @@ export async function checkFonepayStatus(prn: string) {
 
   const status = result.paymentStatus?.toLowerCase();
 
-  if (!["success", "failed", "pending"].includes(status ?? "")) {
+  if (status !== "success" && status !== "failed" && status !== "pending" && status !== "expired") {
     throw new Error("Fonepay returned an unknown payment status");
   }
 
@@ -300,7 +300,7 @@ export async function checkFonepayStatus(prn: string) {
 
   return {
     prn,
-    paymentStatus: status as "success" | "failed" | "pending",
+    paymentStatus: status,
     transactionId:
       result.fonepayTraceId == null
         ? null

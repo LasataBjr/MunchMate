@@ -22,8 +22,8 @@ import deliveryRoutes from "./routes/delivery.routes.js";
 import installationRoutes from "./routes/installation.routes.js";
 import settingsRoutes from "./routes/settings.routes.js";
 import contactRoutes from "./routes/contact.routes.js";
-import notificationRoutes from "./routes/notifications.routes.js";
 import { deliverQueuedEnquiryEmails } from "./services/enquiry-email-queue.js";
+import { reconcilePendingFonepayPayment } from "./services/payment.service.js";
 
 // Create Express application
 const app = express();
@@ -70,7 +70,6 @@ app.use("/api/quotations", quotationRoutes);
 app.use("/api/orders", orderRoutes);
 app.use("/api/payments", paymentRoutes);
 app.use("/api/inventory", inventoryRoutes);
-app.use("/api/notifications", notificationRoutes);
 app.use("/api/deliveries", deliveryRoutes);
 app.use("/api/installations", installationRoutes);
 
@@ -91,6 +90,7 @@ app.listen({ port: env.PORT, host: env.NODE_ENV === "development" ? "127.0.0.1" 
   if (error) throw error;
   void deliverQueuedEnquiryEmails();
   setInterval(() => void deliverQueuedEnquiryEmails(), 15000).unref();
+  setInterval(() => void reconcilePendingFonepayPayment(), 30000).unref();
   console.log(`Server running on port ${env.PORT}`);
   console.log("Database path:", env.DB_PATH);
 });

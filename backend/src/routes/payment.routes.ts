@@ -17,8 +17,13 @@ const router = Router();
 // Admin-only payment history
 router.get("/admin", requireAuth, requireRole("Admin"), getAdminPaymentsController);
 
-// Customer-only payment initiation
-router.post("/orders/:orderId/initiate", requireAuth, requireRole("Customer"), initiatePaymentController);
+const developmentOnly: import("express").RequestHandler = (_req, res, next) => {
+  if (process.env.NODE_ENV === "development") return next();
+  return res.status(404).json({ success: false, message: "Not found" });
+};
+
+// Customer-only simulator initiation.
+router.post("/orders/:orderId/initiate", developmentOnly, requireAuth, requireRole("Customer"), initiatePaymentController);
 
 // Customer-only payment history
 router.get("/my", requireAuth, requireRole("Customer"), getCustomerPaymentsController);
@@ -32,15 +37,7 @@ router.post("/:paymentId/check-status", requireAuth, requireRole("Customer"), ch
 router.get("/:paymentId/qr", requireAuth, requireRole("Customer"), getCustomerPaymentQrController);
 
 // Development-only simulator so it is not applicable to production
-router.post("/:paymentId/simulate", (req, res, next) => {
-    if (process.env.NODE_ENV !== "development") {
-      return res.status(404).json({
-        success: false,
-        message: "Not found",
-      });
-    }
-    next();
-  },
+router.post("/:paymentId/simulate", developmentOnly,
   requireAuth, requireRole("Customer"), simulatePaymentController
 );
 

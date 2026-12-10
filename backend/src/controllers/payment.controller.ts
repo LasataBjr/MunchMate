@@ -46,6 +46,7 @@ export function initiatePaymentController(req: Request, res: Response) {
       result.code === "ORDER_ALREADY_PAID" ? 409 :
       result.code === "ORDER_CANCELLED" ? 409 :
       result.code === "PAYMENT_PROVIDER_CONFLICT" ? 409 :
+      result.code === "OUT_OF_STOCK" ? 409 :
       400;
 
     return res.status(statusCode).json({

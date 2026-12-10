@@ -178,6 +178,16 @@ export default function PaymentQrDialog({
       if (!mountedRef.current || id !== session.current) return
 
       const code = isAxiosError(err) ? err.response?.data?.message : undefined
+      if (code === 'OUT_OF_STOCK') {
+        setStep({
+          kind: 'error',
+          order,
+          action: 'retry',
+          message: 'This order is out of stock right now. You have not been charged. Try again when stock becomes available.',
+        })
+        return
+      }
+
       if (code === 'FONEPAY_NOT_CONFIGURED' || code === 'PAYMENT_PROVIDER_UNAVAILABLE') {
         setStep({
           kind: 'error',
