@@ -30,6 +30,7 @@ interface Props {
   onClose: () => void
   onChanged: () => void
   existingPaymentId?: number
+  amountPaidBeforePaisa?: number
 }
 
 type Step =
@@ -40,11 +41,23 @@ type Step =
       order: MyOrderListItem
       paymentId: number
       amountPaisa: number
+      amountPaidBeforePaisa: number
       qrMessage: string
       reference: string
     }
-  | { kind: 'paid'; order: MyOrderListItem; amountPaisa: number }
-  | { kind: 'error'; order: MyOrderListItem; message: string; action: 'history' | 'contact' | 'retry' }
+  | {
+      kind: 'paid'
+      order: MyOrderListItem
+      amountPaisa: number
+      amountPaidTotalPaisa: number
+      remainingAmountPaisa: number
+    }
+  | {
+      kind: 'error'
+      order: MyOrderListItem
+      message: string
+      action: 'history' | 'contact' | 'retry'
+    }
 
 const CHECK_EVERY_MS = 10_000
 const MAX_AUTO_CHECKS = 30
@@ -54,6 +67,7 @@ export default function PaymentQrDialog({
   onClose,
   onChanged,
   existingPaymentId,
+  amountPaidBeforePaisa = 0,
 }: Props) {
   const titleId = useId()
   const dialogRef = useRef<HTMLDialogElement>(null)
@@ -126,6 +140,7 @@ export default function PaymentQrDialog({
         order,
         paymentId: payment.id,
         amountPaisa: payment.amount_paisa,
+        amountPaidBeforePaisa,
         qrMessage: payment.qr_message,
         reference: `Order ${payment.order_number}`,
       })
@@ -169,6 +184,7 @@ export default function PaymentQrDialog({
         order,
         paymentId: payment.id,
         amountPaisa: payment.amount_paisa,
+        amountPaidBeforePaisa,
         qrMessage: payment.qr_message,
         reference: payment.provider_reference,
       })
@@ -178,6 +194,7 @@ export default function PaymentQrDialog({
       if (!mountedRef.current || id !== session.current) return
 
       const code = isAxiosError(err) ? err.response?.data?.message : undefined
+
       if (code === 'OUT_OF_STOCK') {
         setStep({
           kind: 'error',
@@ -188,7 +205,10 @@ export default function PaymentQrDialog({
         return
       }
 
-      if (code === 'FONEPAY_NOT_CONFIGURED' || code === 'PAYMENT_PROVIDER_UNAVAILABLE') {
+      if (
+        code === 'FONEPAY_NOT_CONFIGURED' ||
+        code === 'PAYMENT_PROVIDER_UNAVAILABLE'
+      ) {
         setStep({
           kind: 'error',
           order,
@@ -228,15 +248,23 @@ export default function PaymentQrDialog({
       if (!mountedRef.current || id !== session.current) return
 
       if (response.payment_status === 'successful') {
-        setStep((previous) =>
-          previous.kind === 'qr'
-            ? {
-                kind: 'paid',
-                order: previous.order,
-                amountPaisa: previous.amountPaisa,
-              }
-            : previous
-        )
+        setStep((previous) => {
+          if (previous.kind !== 'qr') return previous
+
+          const amountPaidTotalPaisa =
+            previous.amountPaidBeforePaisa + previous.amountPaisa
+
+          return {
+            kind: 'paid',
+            order: previous.order,
+            amountPaisa: previous.amountPaisa,
+            amountPaidTotalPaisa,
+            remainingAmountPaisa: Math.max(
+              0,
+              previous.order.total_amount_paisa - amountPaidTotalPaisa
+            ),
+          }
+        })
 
         onChanged()
       } else if (manual) {
@@ -294,8 +322,10 @@ export default function PaymentQrDialog({
     step.kind === 'choose'
       ? 'Choose the order you want to pay for.'
       : step.kind === 'paid'
-        ? 'Thank you. Your payment is complete.'
-        : `Order ${step.order.order_number}`
+        ? 'Your payment has been verified.'
+        : step.kind === 'loading'
+          ? `Order ${step.order.order_number}`
+          : step.order.order_number
 
   return (
     <dialog
@@ -393,7 +423,11 @@ export default function PaymentQrDialog({
                 />
               </div>
 
-              <p className="mt-5 text-sm text-fg-muted">Amount to pay</p>
+              <p className="mt-5 text-sm text-fg-muted">
+                {step.amountPaidBeforePaisa > 0
+                  ? 'Remaining balance payment'
+                  : '50% advance payment'}
+              </p>
               <p className="text-3xl font-extrabold tabular-nums text-accent">
                 {formatOrderAmount(step.amountPaisa)}
               </p>
@@ -445,7 +479,7 @@ export default function PaymentQrDialog({
 
             <p className="mt-4 flex items-start gap-2 text-xs leading-5 text-fg-muted">
               <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
-              Your order is marked as paid only after Fonepay confirms the payment.
+              Your payment is recorded only after Fonepay confirms it.
             </p>
           </div>
         )}
@@ -457,14 +491,47 @@ export default function PaymentQrDialog({
             </span>
 
             <h3 className="mt-5 text-xl font-extrabold text-fg">
-              Payment confirmed
+              {step.remainingAmountPaisa === 0
+                ? 'Order fully paid'
+                : 'Advance payment received'}
             </h3>
+
             <p className="mt-1 text-2xl font-extrabold tabular-nums text-accent">
               {formatOrderAmount(step.amountPaisa)}
             </p>
+
             <p className="mt-3 max-w-xs text-sm text-fg-muted">
-              We have received your payment for order {step.order.order_number}. We will arrange delivery next.
+              {step.remainingAmountPaisa === 0
+                ? `Your payment for order ${step.order.order_number} is complete. Thank you!`
+                : `Your advance payment for order ${step.order.order_number} has been confirmed.`}
             </p>
+
+            {step.remainingAmountPaisa > 0 && (
+              <div className="mt-5 w-full rounded-xl border border-line bg-surface-alt p-4 text-left">
+                <div className="flex items-center justify-between gap-3 text-sm">
+                  <span className="text-fg-muted">Order total</span>
+                  <span className="font-semibold tabular-nums text-fg">
+                    {formatOrderAmount(step.order.total_amount_paisa)}
+                  </span>
+                </div>
+
+                <div className="mt-2 flex items-center justify-between gap-3 text-sm">
+                  <span className="text-fg-muted">Paid so far</span>
+                  <span className="font-semibold tabular-nums text-fg">
+                    {formatOrderAmount(step.amountPaidTotalPaisa)}
+                  </span>
+                </div>
+
+                <div className="mt-3 flex items-center justify-between gap-3 border-t border-line pt-3">
+                  <span className="text-sm font-semibold text-fg">
+                    Remaining balance
+                  </span>
+                  <span className="text-lg font-extrabold tabular-nums text-accent">
+                    {formatOrderAmount(step.remainingAmountPaisa)}
+                  </span>
+                </div>
+              </div>
+            )}
 
             <Button className="mt-6" onClick={onClose}>
               Done
@@ -501,7 +568,9 @@ export default function PaymentQrDialog({
                   </Link>
                 </>
               ) : step.action === 'contact' ? (
-                <Link to="/contact" className={`${buttonStyles()} w-full`}>Contact Grab24</Link>
+                <Link to="/contact" className={`${buttonStyles()} w-full`}>
+                  Contact Grab24
+                </Link>
               ) : (
                 <Button fullWidth onClick={() => void start(step.order)}>
                   Try again

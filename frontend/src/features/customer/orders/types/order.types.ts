@@ -7,6 +7,7 @@ export type OrderStatus =
 export type PaymentStatus =
   | 'unpaid'
   | 'pending'
+  | 'partially_paid'
   | 'paid'
   | 'partially_refunded'
   | 'refunded'

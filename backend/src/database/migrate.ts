@@ -45,7 +45,8 @@ try {
     // This migration rebuilds a table referenced by other tables.
   // SQLite requires foreign keys to be disabled OUTSIDE the transaction.
   const requiresForeignKeysOff =
-    migrationFile === "011_allow_multiple_orders_per_quotation.sql";
+    migrationFile === "011_allow_multiple_orders_per_quotation.sql" ||
+    migrationFile === "018_support_partial_order_payments.sql";
 
   if (requiresForeignKeysOff) {
     db.pragma("foreign_keys = OFF");

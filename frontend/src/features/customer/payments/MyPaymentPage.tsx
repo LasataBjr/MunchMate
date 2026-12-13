@@ -64,7 +64,6 @@ export default function MyPaymentsPage() {
   const [checkMessage, setCheckMessage] = useState<string | null>(null)
   const [checkError, setCheckError] = useState<string | null>(null)
 
-  // Selected order and optional existing payment ID for the shared dialog.
   const [paymentOrder, setPaymentOrder] = useState<MyOrderListItem | null>(null)
   const [selectedExistingPaymentId, setSelectedExistingPaymentId] =
     useState<number | null>(null)
@@ -161,6 +160,33 @@ export default function MyPaymentsPage() {
     [payments]
   )
 
+  // Only successful transactions count as money received.
+  const paidByOrder = useMemo(() => {
+    const totals = new Map<number, number>()
+
+    for (const payment of sorted) {
+      if (payment.status !== 'successful') continue
+
+      totals.set(
+        payment.order_id,
+        (totals.get(payment.order_id) ?? 0) + payment.amount_paisa
+      )
+    }
+
+    return totals
+  }, [sorted])
+
+  function getAmountPaid(orderId: number) {
+    return paidByOrder.get(orderId) ?? 0
+  }
+
+  function getAmountDue(order: MyOrderListItem) {
+    return Math.max(
+      0,
+      order.total_amount_paisa - getAmountPaid(order.id)
+    )
+  }
+
   const counts = useMemo(
     () =>
       Object.fromEntries(
@@ -187,10 +213,14 @@ export default function MyPaymentsPage() {
       (orders ?? []).filter(
         (order) =>
           order.status !== 'cancelled' &&
-          (order.payment_status === 'unpaid' ||
-            order.payment_status === 'pending')
+          (
+            order.payment_status === 'unpaid' ||
+            order.payment_status === 'pending' ||
+            order.payment_status === 'partially_paid'
+          ) &&
+          order.total_amount_paisa > getAmountPaid(order.id)
       ),
-    [orders]
+    [orders, paidByOrder]
   )
 
   const loading = payments === null || orders === null
@@ -281,7 +311,7 @@ export default function MyPaymentsPage() {
                 </h2>
 
                 <p className="mt-1 text-sm text-fg-muted">
-                  Select an order to make its payment using Fonepay.
+                  Pay your 50% advance first, then settle the remaining balance.
                 </p>
               </div>
 
@@ -305,6 +335,10 @@ export default function MyPaymentsPage() {
                       existingPayment.qr_status === 'created' &&
                       Boolean(existingPayment.has_qr_message)
 
+                    const amountPaid = getAmountPaid(order.id)
+                    const amountDue = getAmountDue(order)
+                    const isBalancePayment = amountPaid > 0
+
                     return (
                       <article
                         key={order.id}
@@ -321,8 +355,24 @@ export default function MyPaymentsPage() {
                               {new Date(order.created_at).toLocaleDateString()}
                             </p>
 
+                            <p className="mt-2 text-sm text-fg-muted">
+                              Order total: {formatNpr(order.total_amount_paisa)}
+                            </p>
+
+                            {amountPaid > 0 && (
+                              <p className="mt-1 text-sm text-success">
+                                Paid so far: {formatNpr(amountPaid)}
+                              </p>
+                            )}
+
                             <p className="mt-2 text-lg font-extrabold">
-                              {formatNpr(order.total_amount_paisa)}
+                              {formatNpr(amountDue)}
+                            </p>
+
+                            <p className="text-xs text-fg-muted">
+                              {isBalancePayment
+                                ? 'Remaining balance'
+                                : '50% advance payment due'}
                             </p>
                           </div>
 
@@ -370,7 +420,9 @@ export default function MyPaymentsPage() {
                                   className="h-4 w-4"
                                   aria-hidden="true"
                                 />
-                                Make payment
+                                {isBalancePayment
+                                  ? 'Pay remaining balance'
+                                  : 'Pay 50% advance'}
                               </Button>
                             )}
                           </div>
@@ -508,6 +560,7 @@ export default function MyPaymentsPage() {
         <PaymentQrDialog
           orders={[paymentOrder]}
           existingPaymentId={selectedExistingPaymentId ?? undefined}
+          amountPaidBeforePaisa={getAmountPaid(paymentOrder.id)}
           onClose={() => {
             setPaymentOrder(null)
             setSelectedExistingPaymentId(null)

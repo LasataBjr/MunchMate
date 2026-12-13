@@ -5,7 +5,7 @@ import type {
   AdminPaymentsResponse,
 } from "../../features/admin/payments/types/payment.types";
 
-// Payment statuses stored in our database
+// Status of an individual payment transaction
 export type PaymentStatus =
   | "pending"
   | "successful"
@@ -37,19 +37,18 @@ export type CustomerPaymentsResponse = {
 };
 
 export type InitiateFonepayPaymentResponse = {
-  success: boolean
-  message: string
+  success: boolean;
+  message: string;
   payment: {
-    id: number
-    order_id: number
-    amount_paisa: number
-    currency: string
-    status: PaymentStatus
-    provider_reference: string
-    qr_message: string
-  }
-}
-
+    id: number;
+    order_id: number;
+    amount_paisa: number;
+    currency: string;
+    status: PaymentStatus;
+    provider_reference: string;
+    qr_message: string;
+  };
+};
 
 export type GetPaymentQrResponse = {
   success: boolean;
@@ -65,14 +64,12 @@ export type GetPaymentQrResponse = {
   };
 };
 
-
-// Response from checking Fonepay payment status
 export type CheckPaymentStatusResponse = {
   success: boolean;
   message: string;
   payment_id: number;
   order_id: number;
-  payment_status: "pending" | "successful" | "failed";
+  payment_status: PaymentStatus;
   transaction_id: string | null;
   already_processed?: boolean;
   verification_required?: boolean;
@@ -87,7 +84,7 @@ export async function getMyPayments() {
   return response.data;
 }
 
-
+// Retrieve an existing Fonepay QR code
 export async function getPaymentQr(paymentId: number) {
   const response = await api.get<GetPaymentQrResponse>(
     `/payments/${paymentId}/qr`
@@ -96,8 +93,7 @@ export async function getPaymentQr(paymentId: number) {
   return response.data;
 }
 
-
-// Start Fonepay QR generation for a customer's order
+// Start or continue a payment for an order
 export async function initiateFonepayPayment(orderId: number) {
   const response = await api.post<InitiateFonepayPaymentResponse>(
     `/payments/orders/${orderId}/fonepay`
@@ -105,7 +101,6 @@ export async function initiateFonepayPayment(orderId: number) {
 
   return response.data;
 }
-
 
 // Check the status of an existing Fonepay payment
 export async function checkPaymentStatus(paymentId: number) {

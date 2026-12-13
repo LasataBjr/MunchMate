@@ -6,7 +6,9 @@ const pendingPaymentDemand = `
   SELECT oi.machine_model_id, SUM(oi.quantity) AS quantity
   FROM order_items oi
   JOIN payments p ON p.order_id = oi.order_id
+  JOIN orders o ON o.id = oi.order_id
   WHERE p.status = 'pending'
+    AND o.payment_status = 'pending'
     AND (? IS NULL OR oi.order_id <> ?)
   GROUP BY oi.machine_model_id
 `;
@@ -224,7 +226,10 @@ export function reserveOrderInventoryInTransaction(orderId: number,
     return { success: false, code: "ORDER_NOT_FOUND" };
   }
 
-  if (order.payment_status !== "paid") {
+  if (
+    order.payment_status !== "partially_paid" &&
+    order.payment_status !== "paid"
+  ) {
     return { success: false, code: "ORDER_NOT_PAID" };
   }
 
@@ -382,21 +387,24 @@ export function reserveOrderInventoryInTransaction(orderId: number,
         orderId,
         selection.orderItemId,
         machineId,
-        "Reserved after full payment"
+        "Reserved after successful advance payment"
       );
 
       insertMovement.run(
         machineId,
         orderId,
-        "Reserved for paid order",
+        "Reserved for order with successful advance payment",
         createdBy
       );
     }
   }
 
-  const orderUpdate = db.prepare(`UPDATE orders SET fulfillment_status = 'stock_reserved',
+  const orderUpdate = db.prepare(`
+    UPDATE orders
+    SET fulfillment_status = 'stock_reserved',
         updated_at = CURRENT_TIMESTAMP
-    WHERE id = ? AND payment_status = 'paid'
+    WHERE id = ?
+      AND payment_status IN ('partially_paid', 'paid')
   `).run(orderId);
 
   if (orderUpdate.changes !== 1) {
