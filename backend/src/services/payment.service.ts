@@ -529,7 +529,7 @@ export async function initiateFonepayPayment(
 type FonepayStatusCheckResult =
   | {
       success: true;
-      paymentStatus: "pending" | "successful" | "failed";
+      paymentStatus: "pending" | "successful" | "failed" | "expired";
       paymentId: number;
       orderId: number;
       transactionId: string | null;
@@ -631,7 +631,7 @@ export async function checkFonepayPaymentStatus(
   if (payment.status === "failed" || payment.status === "expired") {
     return {
       success: true,
-      paymentStatus: "failed",
+      paymentStatus: payment.status,
       paymentId: payment.id,
       orderId: payment.order_id,
       transactionId: payment.provider_transaction_id,
@@ -735,6 +735,17 @@ export async function checkFonepayPaymentStatus(
       } as const;
     }
 
+    if (current.status === "expired") {
+      return {
+        success: true,
+        paymentStatus: "expired",
+        paymentId: payment.id,
+        orderId: payment.order_id,
+        transactionId: null,
+        alreadyProcessed: true,
+      } as const;
+    }
+
     if (current.status !== "pending") {
       return { success: false, code: "PAYMENT_STATE_CONFLICT" } as const;
     }
@@ -790,7 +801,7 @@ export async function checkFonepayPaymentStatus(
 
       return {
         success: true,
-        paymentStatus: "failed",
+        paymentStatus: "expired",
         paymentId: payment.id,
         orderId: payment.order_id,
         transactionId: null,

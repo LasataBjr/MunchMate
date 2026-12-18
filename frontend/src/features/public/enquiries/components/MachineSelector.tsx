@@ -41,7 +41,7 @@ function MachineSelector({
           onChange={(event) => setSearch(event.target.value)}
           placeholder="Search by name, model or category"
           aria-label="Search machines to add"
-          className="w-full rounded-md border border-line bg-card py-2.5 pl-9 pr-3 text-sm text-fg placeholder:text-fg-muted focus:border-brand-red focus:outline-none focus:ring-2 focus:ring-brand-red/20"
+          className="min-h-11 w-full rounded-md border border-line bg-card py-2.5 pl-9 pr-3 text-base text-fg placeholder:text-fg-muted focus:border-brand-red focus:ring-2 focus:ring-brand-red/20 sm:text-sm"
         />
       </div>
 
@@ -61,15 +61,16 @@ function MachineSelector({
                   added ? 'bg-brand-red/5' : 'hover:bg-hover'
                 }`}
               >
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-surface-alt text-fg-muted">
+                <span className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-surface-alt text-fg-muted sm:flex">
                   <Package className="h-5 w-5" aria-hidden="true" />
                 </span>
 
                 <div className="min-w-0 flex-1">
-                  <p className="truncate font-medium text-fg">{machine.name}</p>
+                  <p className="break-words font-medium text-fg">{machine.name}</p>
                   <p className="truncate text-xs text-fg-muted">
                     {machine.category_name} · Model {machine.model_number}
                   </p>
+                  <p className="mt-1 text-xs font-semibold text-fg sm:hidden">{formatNpr(machine.price_npr)}</p>
                 </div>
 
                 <p className="hidden text-sm font-semibold text-fg sm:block">
@@ -77,7 +78,7 @@ function MachineSelector({
                 </p>
 
                 {added ? (
-                  <span className="inline-flex w-24 items-center justify-center gap-1 text-sm font-semibold text-accent">
+                  <span className="inline-flex w-20 shrink-0 items-center justify-center gap-1 text-sm font-semibold text-accent sm:w-24">
                     <Check className="h-4 w-4" aria-hidden="true" />
                     Added
                   </span>
@@ -86,7 +87,7 @@ function MachineSelector({
                     type="button"
                     variant="secondary"
                     size="sm"
-                    className="w-24"
+                    className="min-h-11 w-20 shrink-0 sm:w-24"
                     onClick={() => onAddMachine(machine.id)}
                     disabled={disabled}
                     aria-label={`Add ${machine.name}`}

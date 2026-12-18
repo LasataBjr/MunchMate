@@ -10,11 +10,12 @@ import {
 
 import { requireAuth } from "../middleware/auth.middleware.js";
 import { requireRole } from "../middleware/role.middleware.js";
+import { enquiryRateLimiter } from "../middleware/rate-limit.middleware.js";
 
 const router = Router();
 
 // Customer-only routes
-router.post("/", requireAuth, requireRole("Customer"), createEnquiryController);
+router.post("/", requireAuth, requireRole("Customer"), enquiryRateLimiter, createEnquiryController);
 router.get("/my", requireAuth, requireRole("Customer"), getMyEnquiriesController);
 router.get("/my/:id", requireAuth, requireRole("Customer"), getMyEnquiryByIdController);
 

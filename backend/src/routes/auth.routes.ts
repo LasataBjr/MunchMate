@@ -1,6 +1,7 @@
 
 import { Router } from "express"; // Import the Router class from the Express library
 import { env } from "../config/env.js";
+import { db } from "../database/connection.js";
 import { login } from "../controllers/auth.controller.js";
 import { changePasswordController } from "../controllers/auth-password.controller.js";
 import { registerCustomer } from "../controllers/customer-auth.controller.js";
@@ -13,6 +14,11 @@ import {
 } from "../middleware/rate-limit.middleware.js";
 
 const router = Router();
+
+router.use((_req, res, next) => {
+  res.set("Cache-Control", "no-store");
+  next();
+});
 
 // Public route POST /api/auth/login
 router.post("/login", loginRateLimiter, login);
@@ -31,6 +37,11 @@ router.patch("/change-password", requireAuth, changePasswordRateLimiter, changeP
 
 // Protected logout route
 router.post("/logout", requireAuth, (req, res) => {
+  const { tokenHash, expiresAt } = res.locals.authSession;
+  db.transaction(() => {
+    db.prepare("DELETE FROM revoked_sessions WHERE expires_at <= ?").run(Math.floor(Date.now() / 1000));
+    db.prepare("INSERT OR IGNORE INTO revoked_sessions (token_hash, expires_at) VALUES (?, ?)").run(tokenHash, expiresAt);
+  })();
   res.clearCookie("token", {
     httpOnly: true,
     secure: env.NODE_ENV === "production",

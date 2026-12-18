@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import { ChevronLeft, ChevronRight, Package, X, ZoomIn } from 'lucide-react'
+import { getMachinePhotoClip } from '../../machine-catalog/components/machinePhotoFrame'
 
 export interface GalleryImage {
   id: number
@@ -30,7 +31,10 @@ function ZoomableImage({ image }: { image: GalleryImage }) {
     <button
       type="button"
       onClick={(event) => {
-        if (!zoomed) updateOrigin(event)
+        if (!zoomed) {
+          if (event.detail > 0) updateOrigin(event)
+          else setOrigin('50% 50%')
+        }
         setZoomed((value) => !value)
       }}
       onMouseMove={(event) => {
@@ -45,7 +49,7 @@ function ZoomableImage({ image }: { image: GalleryImage }) {
         src={image.url}
         alt={image.alt}
         draggable={false}
-        className="h-[72vh] w-[92vw] max-w-5xl select-none object-contain transition-transform duration-200 ease-out motion-reduce:transition-none"
+        className="h-[72dvh] w-[92vw] max-w-5xl select-none object-contain transition-transform duration-200 ease-out motion-reduce:transition-none"
         style={{
           transform: zoomed ? `scale(${ZOOM_LEVEL})` : 'scale(1)',
           transformOrigin: origin,
@@ -65,13 +69,14 @@ function MachineGallery({ images }: MachineGalleryProps) {
   const count = images.length
   const current = images[index]
   const showPlaceholder = !current || failed.includes(current.id)
+  const clipPath = current ? getMachinePhotoClip(current.url) : undefined
 
   const go = (step: number) => setIndex((i) => (i + step + count) % count)
 
   const onKeyDown = (event: KeyboardEvent) => {
-    if (count < 2) return
-    if (event.key === 'ArrowLeft') go(-1)
-    if (event.key === 'ArrowRight') go(1)
+    if (count < 2 || (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')) return
+    event.preventDefault()
+    go(event.key === 'ArrowLeft' ? -1 : 1)
   }
 
   const markFailed = (id: number) =>
@@ -90,9 +95,10 @@ function MachineGallery({ images }: MachineGalleryProps) {
   useEffect(() => {
     if (!open) return
 
+    const previousOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
     return () => {
-      document.body.style.overflow = ''
+      document.body.style.overflow = previousOverflow
     }
   }, [open])
 
@@ -111,13 +117,14 @@ function MachineGallery({ images }: MachineGalleryProps) {
               onClick={() => setOpen(true)}
               aria-label={`Enlarge image: ${current.alt}`}
               aria-haspopup="dialog"
-              className="absolute inset-0 cursor-zoom-in focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-red"
+              className="absolute inset-0 flex cursor-zoom-in items-center justify-center p-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-red"
             >
               <img
                 src={current.url}
                 alt=""
                 onError={() => markFailed(current.id)}
-                className="h-full w-full object-contain p-4 mix-blend-multiply dark:mix-blend-normal"
+                style={clipPath ? { clipPath } : undefined}
+                className={`h-full object-contain ${clipPath ? 'w-auto max-w-full' : 'w-full mix-blend-multiply dark:mix-blend-normal'}`}
               />
 
               <span className="pointer-events-none absolute bottom-3 left-3 inline-flex items-center gap-1.5 rounded-full bg-card/90 px-2.5 py-1 text-xs font-medium text-fg-muted backdrop-blur">
@@ -133,7 +140,7 @@ function MachineGallery({ images }: MachineGalleryProps) {
                 type="button"
                 onClick={() => go(-1)}
                 aria-label="Previous image"
-                className="absolute left-3 top-1/2 z-10 -translate-y-1/2 rounded-full border border-line bg-card/90 p-2 text-fg shadow-sm backdrop-blur transition hover:bg-card focus-visible:outline-2 focus-visible:outline-brand-red"
+                className="absolute left-3 top-1/2 z-10 -translate-y-1/2 rounded-full border border-line bg-card/90 p-3 text-fg shadow-sm backdrop-blur transition hover:bg-card focus-visible:outline-2 focus-visible:outline-brand-red"
               >
                 <ChevronLeft className="h-5 w-5" aria-hidden="true" />
               </button>
@@ -141,7 +148,7 @@ function MachineGallery({ images }: MachineGalleryProps) {
                 type="button"
                 onClick={() => go(1)}
                 aria-label="Next image"
-                className="absolute right-3 top-1/2 z-10 -translate-y-1/2 rounded-full border border-line bg-card/90 p-2 text-fg shadow-sm backdrop-blur transition hover:bg-card focus-visible:outline-2 focus-visible:outline-brand-red"
+                className="absolute right-3 top-1/2 z-10 -translate-y-1/2 rounded-full border border-line bg-card/90 p-3 text-fg shadow-sm backdrop-blur transition hover:bg-card focus-visible:outline-2 focus-visible:outline-brand-red"
               >
                 <ChevronRight className="h-5 w-5" aria-hidden="true" />
               </button>
@@ -173,7 +180,7 @@ function MachineGallery({ images }: MachineGalleryProps) {
                       alt=""
                       loading="lazy"
                       onError={() => markFailed(image.id)}
-                      className="h-full w-full object-cover"
+                      className="h-full w-full object-contain p-1"
                     />
                   )}
                 </button>
@@ -198,9 +205,9 @@ function MachineGallery({ images }: MachineGalleryProps) {
                 // A click on the dark area (not on the image or a button) closes the viewer
                 if (event.target === event.currentTarget) setOpen(false)
               }}
-              className="flex h-full w-full flex-col items-center justify-center gap-4 p-4"
+              className="flex min-h-full w-full flex-col items-center justify-center gap-4 p-4"
             >
-              <div className="flex w-full max-w-5xl items-center justify-between">
+              <div className="flex w-full max-w-5xl items-center justify-between gap-3">
                 <p className="text-sm text-white/80" aria-live="polite">
                   {count > 1 ? `Image ${index + 1} of ${count}` : current.alt}
                 </p>

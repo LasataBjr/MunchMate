@@ -1,10 +1,12 @@
 
 import type { RequestHandler } from "express";
+import { createHash } from "node:crypto";
 import jwt from "jsonwebtoken";
 import { env } from "../config/env.js";
 import { db } from "../database/connection.js";
 
 export const requireAuth: RequestHandler = (req, res, next) => {
+  res.set("Cache-Control", "no-store");
   const token = req.cookies?.token as string | undefined;
 
   if (!token) {
@@ -15,12 +17,13 @@ export const requireAuth: RequestHandler = (req, res, next) => {
   }
 
   try {
-    const decoded = jwt.verify(token, env.JWT_SECRET);
+    const decoded = jwt.verify(token, env.JWT_SECRET, { algorithms: ["HS256"] });
 
     if (
       typeof decoded === "string" ||
       typeof decoded.userId !== "number" ||
-      typeof decoded.tokenVersion !== "number"
+      typeof decoded.tokenVersion !== "number" ||
+      typeof decoded.exp !== "number"
     ) {
       return res.status(401).json({
         success: false,
@@ -60,13 +63,17 @@ export const requireAuth: RequestHandler = (req, res, next) => {
     }
 
     // Check whether this JWT was issued before a session invalidation.
-    if (decoded.tokenVersion !== user.token_version) {
+    const tokenHash = createHash("sha256").update(token).digest("hex");
+    const revoked = db.prepare("SELECT 1 FROM revoked_sessions WHERE token_hash = ?").get(tokenHash);
+    if (decoded.tokenVersion !== user.token_version || revoked ||
+        (env.NODE_ENV === "production" && user.role === "Admin" && decoded.mfa !== true)) {
       return res.status(401).json({
         success: false,
         message: "Your session has expired. Please log in again.",
       });
     }
 
+    res.locals.authSession = { tokenHash, expiresAt: decoded.exp };
     res.locals.authUser = {
       id: user.id,
       name: user.name,

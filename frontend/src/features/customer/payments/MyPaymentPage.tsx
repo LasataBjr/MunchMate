@@ -1,6 +1,6 @@
 
 import { useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 
 import {
   AlertCircle,
@@ -49,6 +49,8 @@ function formatNpr(amountPaisa: number) {
 
 export default function MyPaymentsPage() {
   usePageTitle('My payments')
+  const [searchParams] = useSearchParams()
+  const requestedOrderId = Number(searchParams.get('order'))
 
   const [payments, setPayments] = useState<CustomerPayment[] | null>(null)
   const [orders, setOrders] = useState<MyOrderListItem[] | null>(null)
@@ -132,6 +134,10 @@ export default function MyPaymentsPage() {
 
       if (response.payment_status === 'successful') {
         setCheckMessage('Payment confirmed successfully.')
+      } else if (response.payment_status === 'expired') {
+        setCheckMessage('This QR expired. If you already paid, contact Grab24 before requesting another QR.')
+      } else if (response.payment_status === 'failed') {
+        setCheckMessage('This payment failed. Contact Grab24 if you were charged.')
       } else if (response.verification_required) {
         setCheckMessage(
           'Fonepay has not confirmed the final result yet. Your payment remains pending.'
@@ -218,9 +224,9 @@ export default function MyPaymentsPage() {
             order.payment_status === 'pending' ||
             order.payment_status === 'partially_paid'
           ) &&
-          order.total_amount_paisa > getAmountPaid(order.id)
-      ),
-    [orders, paidByOrder]
+          order.total_amount_paisa > (paidByOrder.get(order.id) ?? 0)
+      ).sort((a, b) => Number(b.id === requestedOrderId) - Number(a.id === requestedOrderId)),
+    [orders, paidByOrder, requestedOrderId]
   )
 
   const loading = payments === null || orders === null

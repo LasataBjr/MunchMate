@@ -15,7 +15,7 @@ interface EnquiryItemCardProps {
 }
 
 const stepperButton =
-  'flex h-9 w-9 items-center justify-center rounded-md border border-line text-fg-muted transition-colors ' +
+  'flex h-11 w-11 items-center justify-center rounded-md border border-line text-fg-muted transition-colors ' +
   'hover:bg-hover hover:text-fg disabled:cursor-not-allowed disabled:opacity-40 ' +
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-red'
 
@@ -113,7 +113,7 @@ function EnquiryItemCard({
             rows={2}
             disabled={disabled}
             placeholder="Any specific requirements?"
-            className="mt-2 w-full resize-y rounded-md border border-line bg-card px-3 py-2 text-sm text-fg outline-none placeholder:text-fg-muted focus:border-brand-red focus:ring-2 focus:ring-brand-red/20 disabled:bg-surface-alt"
+            className="mt-2 w-full resize-y rounded-md border border-line bg-card px-3 py-2 text-base text-fg placeholder:text-fg-muted focus:border-brand-red focus:ring-2 focus:ring-brand-red/20 disabled:bg-surface-alt sm:text-sm"
           />
 
           <p className="mt-1 text-right text-xs text-fg-muted">{notes.length}/1000</p>

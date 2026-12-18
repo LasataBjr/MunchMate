@@ -1,4 +1,5 @@
 import type { Request, Response } from "express";
+import { randomUUID } from "node:crypto";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import { db } from "../database/connection.js";
@@ -105,7 +106,7 @@ export async function registerCustomer(req: Request, res: Response) {
         tokenVersion: 0,
       },
       env.JWT_SECRET,
-      { expiresIn: "1h" }
+      { expiresIn: "1h", jwtid: randomUUID() }
     );
 
     res.cookie("token", token, {

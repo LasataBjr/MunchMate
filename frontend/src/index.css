@@ -70,6 +70,11 @@
     background: var(--surface);
     color: var(--fg);
   }
+
+  :where(a, button, input, select, textarea, summary):focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+  }
 }
 
 @keyframes page-enter {
@@ -87,5 +92,11 @@
 @media (prefers-reduced-motion: no-preference) {
   .page-enter {
     animation: page-enter 200ms ease-out both;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-spin, .animate-pulse {
+    animation: none;
   }
 }

@@ -1,5 +1,39 @@
 # React + TypeScript + Vite
 
+## Search metadata
+
+Set `VITE_SITE_URL` to the public website origin before running the production build.
+This adds canonical links and generates `robots.txt` and `sitemap.xml` using that origin.
+Set `SEO_CATALOG_API_URL` to the public `/api/machines` endpoint during the build to include active machine pages in the sitemap and output their initial HTML. Rebuild after catalogue changes to refresh that snapshot.
+
+Deploy the entire `dist` folder. Configure the host to serve existing files and route directories
+first, then use `spa.html` for client-side routes. Keep `/api` and `/uploads` mapped to the backend
+when using the default same-origin API setup. See `.env.example` for the build variables.
+
+## Production setup
+
+- Serve the site and API over HTTPS. Forward the public `Host` header when proxying
+  the same-origin API. Set `APP_ORIGIN` in `backend/.env` to the public HTTPS origin.
+  Configure `TRUST_PROXY` only for the trusted proxy addresses that can reach the
+  API and verify that it overwrites the forwarded client IP headers.
+- Apply `npm run migrate` in `backend` before updating the API. Generate distinct
+  production secrets for `JWT_SECRET` and `ADMIN_MFA_KEY`. From a private server
+  terminal, run `npm run admin:mfa -- admin@example.com` for each active admin
+  and confirm the authenticator code. Production admin sign-in requires enrollment.
+  To replace a lost authenticator, the server owner reruns enrollment after verifying
+  identity. This invalidates that admin's existing sessions. Back up the MFA key
+  securely alongside the backup procedure so enrollments survive a database restore.
+- Set any approved public support details with `VITE_PUBLIC_CONTACT_EMAIL` and
+  `VITE_PUBLIC_CONTACT_PHONE`. Keep SMTP and Fonepay credentials in the backend environment.
+- Apply HSTS, `X-Content-Type-Options: nosniff`, and an appropriate Content Security
+  Policy including `frame-ancestors 'none'` at the frontend host. Validate the policy against
+  the actual site, API origin, and machine media before enforcing it.
+- Take a consistent SQLite backup, including recently committed changes. Use the
+  SQLite backup API or `.backup` rather than copying an active WAL database file.
+  Restore into an isolated location and verify data integrity before relying on it.
+- Run the merchant's UAT scenarios before switching Fonepay to production. Confirm
+  how the status response binds the settled amount to the signed QR reference.
+
 This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
 
 Currently, two official plugins are available:

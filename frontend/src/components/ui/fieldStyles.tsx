@@ -1,6 +1,6 @@
 export function fieldClass(hasError: boolean) {
   return (
-    'w-full rounded-lg border bg-card px-3.5 py-2.5 text-sm text-fg outline-none transition ' +
+    'w-full rounded-lg border bg-card px-3.5 py-2.5 text-sm text-fg transition ' +
     'placeholder:text-fg-muted focus:ring-2 ' +
     'disabled:cursor-not-allowed disabled:bg-surface-alt disabled:text-fg-muted ' +
     (hasError

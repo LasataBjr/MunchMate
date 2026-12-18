@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { Link, Navigate, NavLink, Outlet, useLocation } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
+import { Link, Navigate, NavLink, Outlet, ScrollRestoration, useLocation } from 'react-router-dom'
 import { Menu, X } from 'lucide-react'
 import { buttonStyles } from '../ui/Button'
 import ThemeToggle from '../ui/ThemeToggle'
@@ -7,10 +7,11 @@ import Container from './Container'
 import Logo from '../common/Logo'
 import { useAuth } from '../../app/providers/AuthProvider'
 import AccountDropdown from './AccountDropdown'
+import { customerReturnPath } from '../../features/auth/customerReturnPath'
+import type { EnquiryDraft } from '../../features/public/enquiries/types/enquiry.types'
 
 const links = [
   { to: '/', label: 'Home', end: true },
-    { to: '/about', label: 'About' },
   { to: '/machines', label: 'Vending Machines' },
   { to: '/contact', label: 'Contact' },
 ]
@@ -18,7 +19,7 @@ const links = [
 function navClass({ isActive }: { isActive: boolean }) {
   return `relative px-3 py-2 text-base font-medium transition-colors hover:text-accent ${
     isActive
-      ? 'text-accent after:absolute after:inset-x-3 after:-bottom-0 after:h-0.5 after:rounded-full after:bg-accent'
+      ? 'text-accent after:absolute after:inset-x-3 after:-bottom-1 after:h-0.5 after:rounded-full after:bg-accent'
       : 'text-fg'
   }`
 }
@@ -33,7 +34,9 @@ function PublicLayout() {
   const { user, isLoading } = useAuth()
   const [menuOpen, setMenuOpen] = useState(false)
   const [scrolled, setScrolled] = useState(false)
-  const { pathname } = useLocation()
+  const menuButtonRef = useRef<HTMLButtonElement>(null)
+  const enquiryDraft = useRef<EnquiryDraft | null>(null)
+  const { pathname, state } = useLocation()
   const closeMenu = () => setMenuOpen(false)
 
   const isHome = pathname === '/'
@@ -48,10 +51,11 @@ function PublicLayout() {
   // Transparent only on Home, at the very top, with the mobile menu closed
   const transparent = isHome && !scrolled && !menuOpen
   const authPage = pathname === '/login' || pathname === '/register'
-  if (authPage && user) return <Navigate to={user.role === 'Admin' ? '/admin' : '/customer'} replace />
+  if (authPage && user) return <Navigate to={user.role === 'Admin' ? '/admin' : customerReturnPath(state)} replace />
 
   return (
     <div className="flex min-h-screen flex-col">
+      <ScrollRestoration />
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-card focus:px-4 focus:py-2 focus:text-fg focus:shadow"
@@ -60,6 +64,12 @@ function PublicLayout() {
       </a>
 
       <header
+        onKeyDown={(event) => {
+          if (menuOpen && event.key === 'Escape' && !event.defaultPrevented) {
+            closeMenu()
+            menuButtonRef.current?.focus()
+          }
+        }}
         className={`${isHome ? 'fixed inset-x-0' : 'sticky'} top-0 z-40 border-b transition-colors duration-200 ${
           transparent
             ? 'border-transparent bg-transparent'
@@ -85,30 +95,29 @@ function PublicLayout() {
               ))}
             </div>
 
-            <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
+            <div className="flex shrink-0 items-center gap-1">
               <ThemeToggle />
 
               {user ? (
                 <AccountDropdown key={pathname} />
               ) : (
                 !isLoading && (
-                  <Link
-                    to="/login"
-                    onClick={closeMenu}
-                    className={buttonStyles({ size: 'sm' })}
-                  >
-                    Log in
-                  </Link>
+                  <span className="ml-2 hidden md:block">
+                    <Link to="/login" onClick={closeMenu} className={buttonStyles({ size: 'sm' })}>
+                      Login
+                    </Link>
+                  </span>
                 )
               )}
 
               <button
+                ref={menuButtonRef}
                 type="button"
                 onClick={() => setMenuOpen((open) => !open)}
                 aria-expanded={menuOpen}
-                aria-controls="mobile-menu"
+                aria-controls={menuOpen ? 'mobile-menu' : undefined}
                 aria-label={menuOpen ? 'Close menu' : 'Open menu'}
-                className="shrink-0 rounded-md p-2 text-fg-muted hover:bg-hover hover:text-fg md:hidden"
+                className="shrink-0 rounded-md p-2.5 text-fg-muted hover:bg-hover hover:text-fg md:hidden"
               >
                 {menuOpen ? (
                   <X className="h-6 w-6" />
@@ -122,7 +131,7 @@ function PublicLayout() {
 
         {/* Mobile menu panel */}
         {menuOpen && (
-          <div id="mobile-menu" className="border-t border-line md:hidden">
+          <div id="mobile-menu" className="max-h-[calc(100dvh-4rem)] overflow-y-auto border-t border-line md:hidden">
             <Container className="flex flex-col gap-1 py-3">
               {links.map((l) => (
                 <NavLink
@@ -135,96 +144,32 @@ function PublicLayout() {
                   {l.label}
                 </NavLink>
               ))}
+              {!user && !isLoading && (
+                <Link to="/login" onClick={closeMenu} className={`${buttonStyles()} mt-2`}>
+                  Login
+                </Link>
+              )}
             </Container>
           </div>
         )}
       </header>
 
-     <main id="main-content" tabIndex={-1} className="flex-1 focus:outline-none">
-      <div key={pathname} className="page-enter">
-        {(!authPage || !isLoading) && <Outlet />}
-      </div>
-    </main>
+      <main id="main-content" tabIndex={-1} className="flex-1 scroll-mt-16 focus:outline-none">
+        <div key={pathname} className="page-enter">
+          {(!authPage || !isLoading) && <Outlet context={enquiryDraft} />}
+        </div>
+      </main>
 
-      {!authPage && (
-        <footer className="border-t border-line bg-surface-alt">
-          <Container className="py-10 sm:py-12">
-            {/* Footer main content */}
-            <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-4">
-
-              {/* Brand information */}
-              <div className="lg:col-span-2">
-                <Link to="/" className="inline-block">
-                  <Logo />
-                </Link>
-
-                <p className="mt-4 max-w-md text-sm leading-7 text-fg-muted">
-                  GRAB 24 VENDINGS helps businesses explore vending machine
-                  solutions, request quotations, and coordinate machine
-                  purchases, delivery, and installation.
-                </p>
-              </div>
-
-              {/* Quick links */}
-              <div>
-                <h3 className="text-sm font-semibold text-fg">
-                  Quick Links
-                </h3>
-
-                <ul className="mt-4 space-y-3 text-sm text-fg-muted">
-                  <li>
-                    <Link to="/" className="transition-colors hover:text-accent">
-                      Home
-                    </Link>
-                  </li>
-                  <li>
-                    <Link to="/about" className="transition-colors hover:text-accent">
-                      About Us
-                    </Link>
-                  </li>
-                  <li>
-                    <Link to="/machines" className="transition-colors hover:text-accent">
-                      Vending Machines
-                    </Link>
-                  </li>
-                  <li>
-                    <Link to="/contact" className="transition-colors hover:text-accent">
-                      Contact Us
-                    </Link>
-                  </li>
-                </ul>
-              </div>
-
-              {/* Legal links */}
-              <div>
-                <h3 className="text-sm font-semibold text-fg">
-                  Information
-                </h3>
-
-                <ul className="mt-4 space-y-3 text-sm text-fg-muted">
-                  <li>
-                    <Link to="/terms" className="transition-colors hover:text-accent">
-                      Terms & Conditions
-                    </Link>
-                  </li>
-                  <li>
-                    <Link to="/privacy" className="transition-colors hover:text-accent">
-                      Privacy Policy
-                    </Link>
-                  </li>
-                </ul>
-              </div>
-            </div>
-
-            {/* Copyright */}
-            <div className="mt-10 border-t border-line pt-5">
-              <p className="text-center text-xs leading-6 text-fg-muted sm:text-sm">
-                © {new Date().getFullYear()} Grab24 Vendings. All rights reserved.
-              </p>
-            </div>
-          </Container>
-        </footer>
-      )}
+      <footer className="border-t border-line bg-surface-alt">
+        <Container className="py-4 text-center text-sm text-fg-muted">
+          <p>© {new Date().getFullYear()} Grab24. All rights reserved.</p>
+          <nav aria-label="Footer" className="mt-2 flex flex-wrap justify-center gap-x-4 gap-y-1">
+            <Link to="/about" className="hover:text-accent">About</Link>
+            <Link to="/terms" className="hover:text-accent">Terms &amp; Conditions</Link>
+            <Link to="/privacy" className="hover:text-accent">Privacy Policy</Link>
+          </nav>
+        </Container>
+      </footer>
     </div>
   )
 }

@@ -24,9 +24,11 @@ import settingsRoutes from "./routes/settings.routes.js";
 import contactRoutes from "./routes/contact.routes.js";
 import { deliverQueuedEnquiryEmails } from "./services/enquiry-email-queue.js";
 import { reconcilePendingFonepayPayment } from "./services/payment.service.js";
+import { allowBrowserWrite } from "./middleware/browser-origin.middleware.js";
 
 // Create Express application
 const app = express();
+if (env.TRUST_PROXY) app.set("trust proxy", env.TRUST_PROXY);
 
 const currentDirectory = path.dirname(fileURLToPath(import.meta.url));
 const uploadsDirectory = path.resolve(currentDirectory, "../public/uploads");
@@ -54,7 +56,8 @@ app.use(
   }),
 );
 
-app.use(cors({ origin: "http://localhost:5173" , credentials: true, })); 
+if (env.APP_ORIGIN) app.use(cors({ origin: new URL(env.APP_ORIGIN).origin, credentials: true }));
+app.use("/api", allowBrowserWrite);
 app.use(express.json()); // Parse JSON bodies from incoming requests
 app.use(cookieParser()); // Parse cookies from incoming requests
 
@@ -86,7 +89,8 @@ const tables = db.prepare(`SELECT name FROM sqlite_master WHERE type = 'table'`)
 console.log("Database tables:", tables);
 
 // Start server
-app.listen({ port: env.PORT, host: env.NODE_ENV === "development" ? "127.0.0.1" : undefined }, (error) => {
+const host = env.BIND_HOST ?? (env.NODE_ENV === "production" ? undefined : "127.0.0.1");
+app.listen({ port: env.PORT, host }, (error) => {
   if (error) throw error;
   void deliverQueuedEnquiryEmails();
   setInterval(() => void deliverQueuedEnquiryEmails(), 15000).unref();

@@ -71,6 +71,11 @@ function EnquiryForm({
           onAddMachine={onAddMachine}
           disabled={submitting}
         />
+        {selected.length > 0 && (
+          <a href="#summary-heading" className="inline-flex min-h-11 items-center text-sm font-semibold text-accent hover:underline lg:hidden">
+            Review your request
+          </a>
+        )}
       </section>
 
       <section aria-label="Selected machines" className="space-y-4">
@@ -127,7 +132,7 @@ function EnquiryForm({
             rows={5}
             disabled={submitting}
             placeholder="For example: where the machine will be placed, how many people use the space, preferred delivery dates..."
-            className="w-full resize-y rounded-md border border-line bg-card px-3 py-2 text-sm text-fg outline-none placeholder:text-fg-muted focus:border-brand-red focus:ring-2 focus:ring-brand-red/20 disabled:bg-surface-alt"
+            className="w-full resize-y rounded-md border border-line bg-card px-3 py-2 text-base text-fg placeholder:text-fg-muted focus:border-brand-red focus:ring-2 focus:ring-brand-red/20 disabled:bg-surface-alt sm:text-sm"
           />
           <p className="mt-1 text-right text-xs text-fg-muted">{message.length}/5000</p>
         </div>

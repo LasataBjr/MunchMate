@@ -12,6 +12,12 @@ export interface EnquiryItemInput {
   notes?: string | null;
 }
 
+export interface EnquiryDraft {
+  search: string
+  items: EnquiryItemInput[]
+  message: string
+}
+
 // Data sent to the backend
 export interface CreateEnquiryInput {
   message?: string | null;

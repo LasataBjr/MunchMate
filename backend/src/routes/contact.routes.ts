@@ -3,6 +3,7 @@ import { Router } from "express";
 
 import { requireAuth } from "../middleware/auth.middleware.js";
 import { requireRole } from "../middleware/role.middleware.js";
+import { contactRateLimiter } from "../middleware/rate-limit.middleware.js";
 
 import { createContactMessageController } from "../controllers/contact.controller.js";
 
@@ -14,7 +15,7 @@ import {
 
 const router = Router();
 
-router.post("/", requireAuth, requireRole("Customer"), createContactMessageController);
+router.post("/", requireAuth, requireRole("Customer"), contactRateLimiter, createContactMessageController);
 
 // Admin-only contact management.
 router.get("/admin", requireAuth, requireRole("Admin"), getAllContactMessagesController);

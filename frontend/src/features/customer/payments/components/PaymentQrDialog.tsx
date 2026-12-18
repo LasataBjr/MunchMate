@@ -267,7 +267,18 @@ export default function PaymentQrDialog({
         })
 
         onChanged()
-      } else if (manual) {
+      } else if (response.payment_status === 'expired' || response.payment_status === 'failed') {
+        const expired = response.payment_status === 'expired'
+        setStep((previous) => previous.kind === 'qr' ? {
+          kind: 'error',
+          order: previous.order,
+          action: expired ? 'retry' : 'history',
+          message: expired
+            ? 'Fonepay confirmed that this QR expired. If you already paid, contact Grab24 before trying again.'
+            : 'This payment failed. Review your payment history before trying again.',
+        } : previous)
+        onChanged()
+      } else if (manual || response.verification_required) {
         setNote(
           response.verification_required
             ? 'Fonepay has not confirmed the final result yet. Your payment stays pending.'
@@ -443,10 +454,10 @@ export default function PaymentQrDialog({
             </ol>
 
             <div aria-live="polite" className="mt-4 min-h-6 text-sm">
-              {!autoPaused && !checking && (
+              {!autoPaused && !checking && !note && (
                 <p className="flex items-center justify-center gap-2 text-fg-muted">
                   <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                  Waiting for your payment...
+                  Waiting for Fonepay confirmation…
                 </p>
               )}
 
@@ -456,6 +467,7 @@ export default function PaymentQrDialog({
                   {note}
                 </p>
               )}
+              {autoPaused && !note && <p className="text-fg-muted">Automatic checks paused. Check status when you’re ready.</p>}
             </div>
 
             <div className="mt-4 flex flex-col gap-2">
@@ -572,9 +584,10 @@ export default function PaymentQrDialog({
                   Contact Grab24
                 </Link>
               ) : (
-                <Button fullWidth onClick={() => void start(step.order)}>
-                  Try again
-                </Button>
+                <>
+                  <Button fullWidth onClick={() => void start(step.order)}>Try again</Button>
+                  <Link to="/contact" className={`${buttonStyles({ variant: 'secondary' })} w-full`}>Contact Grab24</Link>
+                </>
               )}
 
               {orders.length > 1 && (

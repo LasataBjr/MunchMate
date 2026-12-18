@@ -5,6 +5,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { isAxiosError } from "axios";
 
 import {
   login as loginRequest,
@@ -123,11 +124,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   async function logout(): Promise<void> {
     try {
       await logoutRequest();
-    } finally {
-      // Clear local authentication state even if the request fails.
-      setUser(null);
-      notifyOtherTabs();
+    } catch (error) {
+      if (!isAxiosError(error) || error.response?.status !== 401) throw error;
     }
+    clearSession();
   }
 
   return (
