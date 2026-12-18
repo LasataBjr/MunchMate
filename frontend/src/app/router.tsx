@@ -1,8 +1,7 @@
 import { createBrowserRouter } from "react-router-dom";
 
 import PublicLayout from "../components/layout/PublicLayout";
-import CustomerLayout from "../components/layout/CustomerLayout";
-import AdminLayout from "../components/layout/AdminLayout";
+import LoadingSpinner from "../components/ui/LoadingSpinner";
 
 //Public Pages
 import HomePage from "../features/public/home/HomePage";
@@ -20,50 +19,9 @@ import ProtectedRoute from "../features/auth/components/ProtectedRoute";
 import LoginPage from "../features/auth/login/LoginPage";
 import RegisterPage from "../features/auth/register/RegisterPage";
 
-//Customer Portal
-import DashboardPage from '../features/customer/dashboard/DashboardPage'
-import MyEnquiriesPage from "../features/customer/enquiries/MyEnquiryPage";
-import MyEnquiryDetailsPage from "../features/customer/enquiries/MyEnquiryDetailsPage";
-import MyQuotationsPage from '../features/customer/quotations/MyQuotationsPage';
-import MyQuotationDetailsPage from '../features/customer/quotations/MyQuotationDetailsPage';
-import MyOrdersPage from '../features/customer/orders/MyOrdersPage'
-import OrderDetailsPage from '../features/customer/orders/OrderDetailsPage'
-import MyProfilePage from "../features/customer/profile/MyProfilePage";
-import MyPaymentsPage from '../features/customer/payments/MyPaymentPage';
-import MyDeliveriesPage from '../features/customer/deliveries/MyDeliveriesPage';
-import DeliveryDetailsPage from '../features/customer/deliveries/DeliveryDetailsPage'
-
-//Admin Portal
-import AdminDashboardPage from "../features/admin/dashboard/AdminDashboardPage";
-import MachineModelsPage from "../features/admin/machine-models/MachineModelsPage";
-import CreateMachineModelPage from "../features/admin/machine-models/CreateMachineModelPage";
-import EditMachineModelPage from "../features/admin/machine-models/EditMachineModelPage";
-import MachineCategoriesPage from "../features/admin/machine-categories/MachineCategoriesPage";
-import CustomersPage from "../features/admin/customers/CustomersPage";
-import CustomerDetailsPage from "../features/admin/customers/CustomerDetailsPage";
-import EnquiriesPage from "../features/admin/enquiries/EnquiriesPage";
-import EnquiryDetailsPage from "../features/admin/enquiries/EnquiryDetailsPage";
-import QuotationListPage from "../features/admin/quotations/QuotationListPage";
-import QuotationDetailsPage from "../features/admin/quotations/QuotationDetailsPage";
-import CreateQuotationPage from "../features/admin/quotations/CreateQuotationPage";
-import EditQuotationPage from "../features/admin/quotations/EditQuotationPage";
-import AdminOrdersPage from "../features/admin/orders/AdminOrdersPage";
-import AdminCreateOrderPage from "../features/admin/orders/AdminCreateOrderPage";
-import AdminOrderDetailsPage from "../features/admin/orders/AdminOrderDetailsPage";
-import AdminPaymentsPage from "../features/admin/payments/AdminPaymentsPage";
-import AdminInventoryPage from "../features/admin/machine-inventory/AdminInventoryPage";
-import AdminDeliveriesPage from "../features/admin/deliveries/AdminDeliveriesPage";
-import AdminCreateDeliveryPage from "../features/admin/deliveries/AdminCreateDeliveryPage";
-import AdminDeliveryDetailsPage from "../features/admin/deliveries/AdminDeliveryDetailsPage";
-import InstallationsPage from "../features/admin/installations/InstallationsPage";
-import CreateInstallationPage from "../features/admin/installations/CreateInstallationPage";
-import InstallationDetailsPage from "../features/admin/installations/InstallationDetailsPage";
-import StaffPage from "../features/admin/staff/StaffPage";
-import CreateStaffPage from "../features/admin/staff/CreateStaffPage";
-import EditStaffPage from "../features/admin/staff/EditStaffPage";
-import StaffDetailsPage from "../features/admin/staff/StaffDetailsPage";
-import SettingsPage from "../features/admin/settings/SettingsPage";
-import ContactMessagesPage from "../features/admin/contact/ContactMessagePage";
+function PortalLoading() {
+  return <div className="grid min-h-screen place-items-center bg-surface"><LoadingSpinner label="Loading portal" /></div>;
+}
 
 export const router = createBrowserRouter([
   {
@@ -86,83 +44,85 @@ export const router = createBrowserRouter([
   },
   {
     element: <ProtectedRoute requiredRole="Customer"/>,
+    HydrateFallback: PortalLoading,
     children: [
       {
         path: "/customer",
-        element: <CustomerLayout />,
+        lazy: async () => ({ Component: (await import('../components/layout/CustomerLayout')).default }),
         children: [
-          { index: true, element: <DashboardPage /> },
+          { index: true, lazy: async () => ({ Component: (await import('../features/customer/dashboard/DashboardPage')).default }) },
           
-          { path: "enquiries", element: <MyEnquiriesPage /> },
-          { path: "enquiries/:id", element: <MyEnquiryDetailsPage /> },
+          { path: "enquiries", lazy: async () => ({ Component: (await import('../features/customer/enquiries/MyEnquiryPage')).default }) },
+          { path: "enquiries/:id", lazy: async () => ({ Component: (await import('../features/customer/enquiries/MyEnquiryDetailsPage')).default }) },
 
-          {path: "quotations", element: <MyQuotationsPage /> },
-          { path: "quotations/:id", element: <MyQuotationDetailsPage  /> },
+          {path: "quotations", lazy: async () => ({ Component: (await import('../features/customer/quotations/MyQuotationsPage')).default }) },
+          { path: "quotations/:id", lazy: async () => ({ Component: (await import('../features/customer/quotations/MyQuotationDetailsPage')).default }) },
           
-          { path: 'orders', element: <MyOrdersPage /> },
-          { path: 'orders/:id', element: <OrderDetailsPage /> },
+          { path: 'orders', lazy: async () => ({ Component: (await import('../features/customer/orders/MyOrdersPage')).default }) },
+          { path: 'orders/:id', lazy: async () => ({ Component: (await import('../features/customer/orders/OrderDetailsPage')).default }) },
 
-          { path: "payments", element: <MyPaymentsPage /> },
+          { path: "payments", lazy: async () => ({ Component: (await import('../features/customer/payments/MyPaymentPage')).default }) },
           
-          { path: "deliveries", element: <MyDeliveriesPage /> },
-          { path: "deliveries/:id", element: <DeliveryDetailsPage  /> },
+          { path: "deliveries", lazy: async () => ({ Component: (await import('../features/customer/deliveries/MyDeliveriesPage')).default }) },
+          { path: "deliveries/:id", lazy: async () => ({ Component: (await import('../features/customer/deliveries/DeliveryDetailsPage')).default }) },
 
           
-          { path: "profile", element: <MyProfilePage /> },
+          { path: "profile", lazy: async () => ({ Component: (await import('../features/customer/profile/MyProfilePage')).default }) },
         ],
       },
     ],
   },
   {
     element: <ProtectedRoute requiredRole="Admin"/>,
+    HydrateFallback: PortalLoading,
     children: [
     {
       path: "/admin",
-      element: <AdminLayout />,
+      lazy: async () => ({ Component: (await import('../components/layout/AdminLayout')).default }),
         children: [
-          { index: true, element: <AdminDashboardPage /> },
+          { index: true, lazy: async () => ({ Component: (await import('../features/admin/dashboard/AdminDashboardPage')).default }) },
           
-          { path: "machines", element: <MachineModelsPage /> },
-          { path: "machines/new", element: <CreateMachineModelPage /> },
-          { path: "machines/:id/edit", element: <EditMachineModelPage /> },
-          { path: "machine-categories", element: <MachineCategoriesPage />},
+          { path: "machines", lazy: async () => ({ Component: (await import('../features/admin/machine-models/MachineModelsPage')).default }) },
+          { path: "machines/new", lazy: async () => ({ Component: (await import('../features/admin/machine-models/CreateMachineModelPage')).default }) },
+          { path: "machines/:id/edit", lazy: async () => ({ Component: (await import('../features/admin/machine-models/EditMachineModelPage')).default }) },
+          { path: "machine-categories", lazy: async () => ({ Component: (await import('../features/admin/machine-categories/MachineCategoriesPage')).default })},
           
-          { path: "inventory", element: <AdminInventoryPage/>},
+          { path: "inventory", lazy: async () => ({ Component: (await import('../features/admin/machine-inventory/AdminInventoryPage')).default })},
 
-          { path: "customers", element: <CustomersPage /> },
-          { path: "customers/:id", element: <CustomerDetailsPage /> },
+          { path: "customers", lazy: async () => ({ Component: (await import('../features/admin/customers/CustomersPage')).default }) },
+          { path: "customers/:id", lazy: async () => ({ Component: (await import('../features/admin/customers/CustomerDetailsPage')).default }) },
 
-          { path: "enquiries", element: <EnquiriesPage /> },
-          { path: "enquiries/:id", element: <EnquiryDetailsPage /> },
+          { path: "enquiries", lazy: async () => ({ Component: (await import('../features/admin/enquiries/EnquiriesPage')).default }) },
+          { path: "enquiries/:id", lazy: async () => ({ Component: (await import('../features/admin/enquiries/EnquiryDetailsPage')).default }) },
           
-          { path: "quotations", element: <QuotationListPage /> },
-          { path: "quotations/create", element: <CreateQuotationPage /> },
-          { path: "quotations/:id/edit", element: <EditQuotationPage /> },
-          { path: "quotations/:id", element: <QuotationDetailsPage /> },
+          { path: "quotations", lazy: async () => ({ Component: (await import('../features/admin/quotations/QuotationListPage')).default }) },
+          { path: "quotations/create", lazy: async () => ({ Component: (await import('../features/admin/quotations/CreateQuotationPage')).default }) },
+          { path: "quotations/:id/edit", lazy: async () => ({ Component: (await import('../features/admin/quotations/EditQuotationPage')).default }) },
+          { path: "quotations/:id", lazy: async () => ({ Component: (await import('../features/admin/quotations/QuotationDetailsPage')).default }) },
 
-          { path: "orders", element: <AdminOrdersPage /> },
-          { path: "orders/create", element: <AdminCreateOrderPage /> },
-          { path: "orders/:id", element: <AdminOrderDetailsPage /> },
+          { path: "orders", lazy: async () => ({ Component: (await import('../features/admin/orders/AdminOrdersPage')).default }) },
+          { path: "orders/create", lazy: async () => ({ Component: (await import('../features/admin/orders/AdminCreateOrderPage')).default }) },
+          { path: "orders/:id", lazy: async () => ({ Component: (await import('../features/admin/orders/AdminOrderDetailsPage')).default }) },
 
-          { path: "payments", element: <AdminPaymentsPage /> },
+          { path: "payments", lazy: async () => ({ Component: (await import('../features/admin/payments/AdminPaymentsPage')).default }) },
 
-          { path: "contact-messages", element: <ContactMessagesPage /> },
+          { path: "contact-messages", lazy: async () => ({ Component: (await import('../features/admin/contact/ContactMessagePage')).default }) },
 
 
-          { path: "deliveries", element: <AdminDeliveriesPage /> },
-          { path: "deliveries/create", element: <AdminCreateDeliveryPage /> },
-          { path: "deliveries/:id", element: <AdminDeliveryDetailsPage /> },
+          { path: "deliveries", lazy: async () => ({ Component: (await import('../features/admin/deliveries/AdminDeliveriesPage')).default }) },
+          { path: "deliveries/create", lazy: async () => ({ Component: (await import('../features/admin/deliveries/AdminCreateDeliveryPage')).default }) },
+          { path: "deliveries/:id", lazy: async () => ({ Component: (await import('../features/admin/deliveries/AdminDeliveryDetailsPage')).default }) },
           
-          { path: "installations", element: <InstallationsPage /> },
-          { path: "installations/create", element: <CreateInstallationPage /> },
-          { path: "installations/:id", element: <InstallationDetailsPage /> },
+          { path: "installations", lazy: async () => ({ Component: (await import('../features/admin/installations/InstallationsPage')).default }) },
+          { path: "installations/create", lazy: async () => ({ Component: (await import('../features/admin/installations/CreateInstallationPage')).default }) },
+          { path: "installations/:id", lazy: async () => ({ Component: (await import('../features/admin/installations/InstallationDetailsPage')).default }) },
           
-          { path: "staff", element: <StaffPage /> },
-          { path: "staff/new", element: <CreateStaffPage /> },
-          { path: "staff/:id/edit", element: <EditStaffPage /> },
-          { path: "staff/:id", element: <StaffDetailsPage /> },
+          { path: "staff", lazy: async () => ({ Component: (await import('../features/admin/staff/StaffPage')).default }) },
+          { path: "staff/new", lazy: async () => ({ Component: (await import('../features/admin/staff/CreateStaffPage')).default }) },
+          { path: "staff/:id/edit", lazy: async () => ({ Component: (await import('../features/admin/staff/EditStaffPage')).default }) },
+          { path: "staff/:id", lazy: async () => ({ Component: (await import('../features/admin/staff/StaffDetailsPage')).default }) },
 
-          { path: "settings", element: <SettingsPage /> },
+          { path: "settings", lazy: async () => ({ Component: (await import('../features/admin/settings/SettingsPage')).default }) },
         ],
       },
     ],

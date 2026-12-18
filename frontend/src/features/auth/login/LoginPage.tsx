@@ -11,6 +11,7 @@ import Input from '../../../components/ui/Input'
 import PasswordInput from '../../../components/ui/PasswordInput'
 import { siteInfo } from '../../../config/site'
 import { usePageTitle } from '../../../utils/usePageTitle'
+import { customerReturnPath } from '../customerReturnPath'
 
 
 function LoginPage() {
@@ -21,6 +22,8 @@ function LoginPage() {
 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [code, setCode] = useState('')
+  const [needsCode, setNeedsCode] = useState(false)
   const [error, setError] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
 
@@ -40,19 +43,21 @@ function LoginPage() {
     setIsSubmitting(true)
 
     try {
-      const user = await login({ email: email.trim(), password })
+      const user = await login({ email: email.trim(), password, code: needsCode ? code : undefined })
 
       if (user.role === "Admin") {
         navigate("/admin", { replace: true });
-      } else if (user.role === 'Customer' && previousLocation?.pathname === '/contact') {
-        navigate('/contact', { replace: true });
       } else {
-        navigate("/customer", { replace: true });
+        navigate(customerReturnPath(state), { replace: true });
       }
     } catch (err) {
         if (isAxiosError(err)) {
           const status = err.response?.status
           const serverMessage = err.response?.data?.message
+          if (err.response?.data?.code === 'ADMIN_MFA_REQUIRED') {
+            setNeedsCode(true)
+            setCode('')
+          }
 
           if (status === 429) {
             setError(
@@ -89,7 +94,7 @@ function LoginPage() {
     >
       <h1 className="text-3xl font-extrabold tracking-tight">Log in</h1>
       <p className="mt-2 text-sm text-fg-muted">
-        Use your {siteInfo.name} customer account.
+        Use your {siteInfo.name} account.
       </p>
 
       {notice && (
@@ -117,9 +122,27 @@ function LoginPage() {
           required
           maxLength={254}
           value={email}
-          onChange={(event) => setEmail(event.target.value)}
+          onChange={(event) => {
+            setEmail(event.target.value)
+            setNeedsCode(false)
+            setCode('')
+          }}
           placeholder="you@example.com"
         />
+
+        {needsCode && (
+          <Input
+            label="Authenticator code"
+            autoFocus
+            autoComplete="one-time-code"
+            inputMode="numeric"
+            pattern="[0-9]{6}"
+            required
+            maxLength={6}
+            value={code}
+            onChange={(event) => setCode(event.target.value.replace(/\D/g, ''))}
+          />
+        )}
 
         <PasswordInput
           label="Password"
@@ -146,7 +169,7 @@ function LoginPage() {
 
       <p className="mt-8 text-center text-sm text-fg-muted">
         Don't have an account?{' '}
-        <Link to="/register" className="font-semibold text-accent hover:underline">
+        <Link to="/register" state={state} className="font-semibold text-accent hover:underline">
           Create an account
         </Link>
       </p>

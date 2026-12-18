@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
+import { Link, useLocation, useSearchParams } from 'react-router-dom'
 
 import { usePageTitle } from '../../../utils/usePageTitle';
 import Container from '../../../components/layout/Container'
-import Button from '../../../components/ui/Button'
+import Button, { buttonStyles } from '../../../components/ui/Button'
 import { Boxes } from 'lucide-react'
 import PageHeader from '../../../components/layout/PageHeader'
 import { getMachineCategories, getMachines } from '../../../services/api/machines.api'
@@ -18,8 +19,11 @@ function MachineCatalogPage() {
   const [machines, setMachines] = useState<Machine[]>([])
   const [categories, setCategories] = useState<MachineCategory[]>([])
 
-  const [search, setSearch] = useState('')
-  const [selectedCategory, setSelectedCategory] = useState('all')
+  const { search: catalogueSearch } = useLocation()
+  const [filters, setFilters] = useSearchParams()
+  const search = filters.get('q') ?? ''
+  const category = filters.get('category')
+  const selectedCategory = category && categories.some(({ id }) => String(id) === category) ? category : 'all'
 
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -72,10 +76,17 @@ function MachineCatalogPage() {
     })
   }, [machines, search, selectedCategory])
 
-  const resetFilters = () => {
-    setSearch('')
-    setSelectedCategory('all')
+  function updateFilters(searchValue: string, categoryValue: string) {
+    const next = new URLSearchParams(filters)
+    if (searchValue) next.set('q', searchValue)
+    else next.delete('q')
+    if (categoryValue !== 'all') next.set('category', categoryValue)
+    else next.delete('category')
+    setFilters(next, { replace: true, preventScrollReset: true })
   }
+
+  const hasFilters = search.trim() !== '' || selectedCategory !== 'all'
+  const resetFilters = () => updateFilters('', 'all')
 
   return (
     <>
@@ -89,18 +100,23 @@ function MachineCatalogPage() {
 
       <Container className="py-8 sm:py-10">
         {/* Compact toolbar */}
-        <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center">
-          <MachineSearch value={search} onChange={setSearch} />
+        <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+          <MachineSearch value={search} onChange={(value) => updateFilters(value, selectedCategory)} />
           <MachineFilters
             categories={categories}
             value={selectedCategory}
-            onChange={setSelectedCategory}
+            onChange={(value) => updateFilters(search, value)}
           />
 
           {!loading && !error && (
-            <p className="text-sm text-fg-muted sm:ml-auto" aria-live="polite">
-              Showing {filteredMachines.length} of {machines.length}
-            </p>
+            <div className="flex flex-wrap items-center justify-between gap-3 sm:ml-auto sm:justify-end">
+              <p className="text-sm text-fg-muted" role="status">
+                Showing {filteredMachines.length} of {machines.length}
+              </p>
+              {hasFilters && filteredMachines.length > 0 && (
+                <Button variant="ghost" size="sm" onClick={resetFilters}>Clear filters</Button>
+              )}
+            </div>
           )}
         </div>
 
@@ -120,12 +136,13 @@ function MachineCatalogPage() {
             className="rounded-xl border border-red-200 bg-red-50 px-6 py-10 text-center dark:border-red-500/30 dark:bg-red-500/10"
           >
             <p className="font-medium text-red-700 dark:text-red-400">{error}</p>
-            <Button className="mt-4" onClick={() => setRetryCount((count) => count + 1)}>
-              Try again
-            </Button>
+            <div className="mt-4 flex flex-wrap justify-center gap-3">
+              <Button onClick={() => setRetryCount((count) => count + 1)}>Try again</Button>
+              <Link to="/contact" className={buttonStyles({ variant: 'secondary' })}>Contact Grab24</Link>
+            </div>
           </div>
         ) : (
-          <MachineGrid machines={filteredMachines} onReset={resetFilters} />
+          <MachineGrid machines={filteredMachines} onReset={hasFilters ? resetFilters : undefined} catalogueSearch={catalogueSearch} />
         )}
       </Container>
     </>

@@ -1,4 +1,3 @@
-import { Link } from 'react-router-dom'
 import { ClipboardCheck, CreditCard, FileText, ShoppingBag } from 'lucide-react'
 
 import Button from '../../../../components/ui/Button'
@@ -8,6 +7,9 @@ import type { SelectedEnquiryItem } from '../types/enquiry.types'
 interface EnquirySummaryProps {
   selected: SelectedEnquiryItem[]
   submitting: boolean
+  checkingSession: boolean
+  isGuest: boolean
+  wrongAccount: boolean
   error: string | null
 }
 
@@ -17,7 +19,7 @@ const nextSteps = [
   { icon: CreditCard, text: 'Accept it and pay to confirm' },
 ]
 
-function EnquirySummary({ selected, submitting, error }: EnquirySummaryProps) {
+function EnquirySummary({ selected, submitting, checkingSession, isGuest, wrongAccount, error }: EnquirySummaryProps) {
   const totalMachines = selected.reduce((sum, { item }) => sum + item.quantity, 0)
   const estimate = selected.reduce(
     (sum, { machine, item }) => sum + machine.price_npr * item.quantity,
@@ -30,8 +32,8 @@ function EnquirySummary({ selected, submitting, error }: EnquirySummaryProps) {
         aria-labelledby="summary-heading"
         className="rounded-xl border border-line border-t-4 border-t-brand-red bg-card p-5 shadow-sm"
       >
-        <div className="flex items-center justify-between">
-          <h2 id="summary-heading" className="text-lg font-semibold text-fg">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 id="summary-heading" tabIndex={-1} className="scroll-mt-24 text-lg font-semibold text-fg">
             Your request
           </h2>
           <span className="rounded-full bg-brand-red/10 px-2.5 py-0.5 text-xs font-semibold text-accent">
@@ -51,7 +53,7 @@ function EnquirySummary({ selected, submitting, error }: EnquirySummaryProps) {
             {selected.map(({ machine, item }) => (
               <li key={machine.id} className="flex items-start justify-between gap-3 py-3 text-sm">
                 <div className="min-w-0">
-                  <p className="truncate font-medium text-fg">{machine.name}</p>
+                  <p className="break-words font-medium text-fg">{machine.name}</p>
                   <p className="text-xs text-fg-muted">
                     {item.quantity} × {formatNpr(machine.price_npr)}
                   </p>
@@ -65,7 +67,7 @@ function EnquirySummary({ selected, submitting, error }: EnquirySummaryProps) {
         )}
 
         <div className="mt-4 border-t border-line pt-4">
-          <div className="flex items-baseline justify-between">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
             <p className="text-sm text-fg-muted">Estimated total</p>
             <p className="text-xl font-bold tabular-nums text-accent">{formatNpr(estimate)}</p>
           </div>
@@ -80,14 +82,6 @@ function EnquirySummary({ selected, submitting, error }: EnquirySummaryProps) {
             className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300"
           >
             {error}
-
-            {(error.includes('log in') || error.includes('sign in')) && (
-              <div className="mt-2">
-                <Link to="/login" className="font-semibold underline underline-offset-2">
-                  Go to customer login
-                </Link>
-              </div>
-            )}
           </div>
         )}
 
@@ -96,13 +90,16 @@ function EnquirySummary({ selected, submitting, error }: EnquirySummaryProps) {
           form="enquiry-form"
           size="lg"
           loading={submitting}
-          disabled={selected.length === 0}
+          loadingText="Sending enquiry…"
+          disabled={selected.length === 0 || checkingSession || wrongAccount}
           className="mt-4 w-full"
         >
-          Submit enquiry
+          {isGuest && !checkingSession ? 'Log in to continue' : 'Submit enquiry'}
         </Button>
         <p className="mt-2 text-center text-xs text-fg-muted">
-          You will review a quotation before anything is ordered.
+          {wrongAccount ? 'Switch to a customer account to send this request.' :
+            isGuest && !checkingSession ? 'Your selections will be ready when you return after logging in.' :
+              'You will review a quotation before anything is ordered.'}
         </p>
       </section>
 

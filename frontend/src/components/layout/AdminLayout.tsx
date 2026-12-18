@@ -120,6 +120,8 @@ function AdminLayout() {
   const { pathname } = useLocation()
 
   const [menuOpen, setMenuOpen] = useState(false)
+  const [loggingOut, setLoggingOut] = useState(false)
+  const [logoutError, setLogoutError] = useState(false)
   const menuButtonRef = useRef<HTMLButtonElement>(null)
   const closeButtonRef = useRef<HTMLButtonElement>(null)
 
@@ -153,8 +155,16 @@ function AdminLayout() {
   }, [menuOpen])
 
   async function handleLogout() {
-    await logout()
-    navigate('/login', { replace: true })
+    setLoggingOut(true)
+    setLogoutError(false)
+    try {
+      await logout()
+      navigate('/login', { replace: true })
+    } catch {
+      setLogoutError(true)
+    } finally {
+      setLoggingOut(false)
+    }
   }
 
   return (
@@ -201,13 +211,14 @@ function AdminLayout() {
               <ExternalLink className="h-4 w-4" aria-hidden="true" />
             </Link>
             <ThemeToggle />
-            <Button variant="secondary" size="sm" onClick={handleLogout}>
+            <Button variant="secondary" size="sm" onClick={handleLogout} loading={loggingOut} loadingText="Logging out…">
               <LogOut className="h-4 w-4" aria-hidden="true" />
               <span className="hidden sm:inline">Log out</span>
               <span className="sr-only sm:hidden">Log out</span>
             </Button>
           </div>
         </div>
+        {logoutError && <p role="alert" className="px-4 pb-2 text-right text-sm text-danger">Couldn’t log out. Try again.</p>}
       </header>
 
       <div className="flex flex-1">

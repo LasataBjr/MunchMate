@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useEffect, useState, type RefObject } from 'react'
+import { Link, useLocation, useNavigate, useOutletContext, useSearchParams } from 'react-router-dom'
 import axios from 'axios'
 
 import { usePageTitle } from '../../../utils/usePageTitle';
@@ -8,10 +8,13 @@ import { getMachines } from '../../../services/api/machines.api'
 import { createEnquiry } from '../../../services/api/enquiries.api'
 import { FileText } from 'lucide-react'
 import PageHeader from '../../../components/layout/PageHeader'
+import Button, { buttonStyles } from '../../../components/ui/Button'
+import { useAuth } from '../../../app/providers/AuthProvider'
 
 import type { Machine } from '../machine-catalog/types/machine.types'
 import type {
   CreateEnquiryInput,
+  EnquiryDraft,
   EnquiryItemInput,
   SelectedEnquiryItem,
 } from './types/enquiry.types'
@@ -22,6 +25,10 @@ import EnquirySuccess from './components/EnquirySuccess'
 
 function EnquiryPage() {
   usePageTitle("Request an enquiry");
+  const { pathname, search } = useLocation()
+  const navigate = useNavigate()
+  const { user, isLoading: checkingSession, clearSession } = useAuth()
+  const draftRef = useOutletContext<RefObject<EnquiryDraft | null>>()
   const [searchParams] = useSearchParams()
   const requestedMachineId = searchParams.get('machineId')
 
@@ -29,6 +36,9 @@ function EnquiryPage() {
   const [items, setItems] = useState<EnquiryItemInput[]>([])
   const [message, setMessage] = useState('')
   const [loading, setLoading] = useState(true)
+  const [loadFailed, setLoadFailed] = useState(false)
+  const [retryCount, setRetryCount] = useState(0)
+  const [restoredDraft, setRestoredDraft] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [submittedNumber, setSubmittedNumber] = useState<string | null>(null)
@@ -40,6 +50,7 @@ function EnquiryPage() {
     async function loadMachines() {
       try {
         setLoading(true)
+        setLoadFailed(false)
         setError(null)
 
         const response = await getMachines()
@@ -47,7 +58,18 @@ function EnquiryPage() {
 
         setMachines(response.machines)
 
-        if (requestedMachineId) {
+        const draft = draftRef.current
+        if (draft && draft.search === search) {
+          const available = new Set(response.machines.map((machine) => machine.id))
+          const availableItems = draft.items.filter((item) => available.has(item.machine_model_id))
+          setItems(availableItems)
+          setMessage(draft.message)
+          setRestoredDraft(true)
+          if (availableItems.length < draft.items.length) {
+            setError('Some machines are no longer available. Review your selection before continuing.')
+          }
+          draftRef.current = null
+        } else if (requestedMachineId) {
           const id = Number(requestedMachineId)
           const requestedMachine = response.machines.find((machine) => machine.id === id)
 
@@ -60,9 +82,7 @@ function EnquiryPage() {
           }
         }
       } catch {
-        if (!cancelled) {
-          setError('Unable to load machines. Please refresh the page and try again.')
-        }
+        if (!cancelled) setLoadFailed(true)
       } finally {
         if (!cancelled) setLoading(false)
       }
@@ -72,7 +92,13 @@ function EnquiryPage() {
     return () => {
       cancelled = true
     }
-  }, [requestedMachineId])
+  }, [draftRef, requestedMachineId, retryCount, search])
+
+  useEffect(() => {
+    if (restoredDraft && !loading && user?.role === 'Customer') {
+      document.getElementById('summary-heading')?.focus()
+    }
+  }, [restoredDraft, loading, user?.role])
 
   const selected: SelectedEnquiryItem[] = items.flatMap((item) => {
     const machine = machines.find((m) => m.id === item.machine_model_id)
@@ -115,8 +141,14 @@ function EnquiryPage() {
     setError(null)
   }
 
+  function continueToLogin() {
+    draftRef.current = { search, items, message }
+    navigate('/login', { state: { from: { pathname, search } } })
+  }
+
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (checkingSession || submitting) return
     setError(null)
 
     if (items.length === 0) {
@@ -126,6 +158,16 @@ function EnquiryPage() {
 
     if (items.length > 50) {
       setError('You can select a maximum of 50 different machines.')
+      return
+    }
+
+    if (!user) {
+      continueToLogin()
+      return
+    }
+
+    if (user.role !== 'Customer' || !user.customer_id) {
+      setError('Sign in with a customer account to send this request.')
       return
     }
 
@@ -146,15 +188,14 @@ function EnquiryPage() {
       setSubmittedNumber(response.enquiry.enquiry_number)
       setItems([])
       setMessage('')
-      window.scrollTo({ top: 0, behavior: 'smooth' })
+      window.scrollTo({ top: 0 })
     } catch (err) {
       if (axios.isAxiosError(err)) {
         const status = err.response?.status
 
-        if (status === 401 || status === 403) {
-          setError(
-            'Please log in with your customer account before submitting this enquiry. Your current selections are still on this page.'
-          )
+        if (status === 401) {
+          clearSession()
+          continueToLogin()
         } else if (status === 400) {
           setError(
             err.response?.data?.message ||
@@ -206,6 +247,14 @@ function EnquiryPage() {
 
         {submittedNumber ? (
           <EnquirySuccess enquiryNumber={submittedNumber} onNewEnquiry={handleNewEnquiry} />
+        ) : loadFailed ? (
+          <div role="alert" className="rounded-xl border border-line bg-card p-8 text-center">
+            <h2 className="font-semibold text-fg">Unable to load machines</h2>
+            <div className="mt-4 flex flex-wrap justify-center gap-3">
+              <Button onClick={() => setRetryCount((count) => count + 1)}>Try again</Button>
+              <Link to="/contact" className={buttonStyles({ variant: 'secondary' })}>Contact Grab24</Link>
+            </div>
+          </div>
         ) : machines.length === 0 ? (
           <div className="rounded-xl border border-line bg-card p-8 text-center">
             <h2 className="font-semibold text-fg">No machines currently available</h2>
@@ -214,8 +263,8 @@ function EnquiryPage() {
             </p>
           </div>
         ) : (
-          <div className="grid items-start gap-8 lg:grid-cols-3">
-            <div className="lg:col-span-2">
+          <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-3">
+            <div className="min-w-0 lg:col-span-2">
               <EnquiryForm
                 machines={machines}
                 selected={selected}
@@ -230,10 +279,13 @@ function EnquiryPage() {
               />
             </div>
 
-            <aside className="lg:sticky lg:top-24">
+            <aside className="min-w-0 lg:sticky lg:top-24">
               <EnquirySummary
                 selected={selected}
                 submitting={submitting}
+                checkingSession={checkingSession}
+                isGuest={!user}
+                wrongAccount={Boolean(user && (user.role !== 'Customer' || !user.customer_id))}
                 error={selected.length > 0 ? error : null}
               />
             </aside>

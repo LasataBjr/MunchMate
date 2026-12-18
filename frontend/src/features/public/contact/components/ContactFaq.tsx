@@ -1,22 +1,5 @@
 import { ChevronDown } from 'lucide-react'
-
-const faqs = [
-  {
-    question: 'How do I get a quotation?',
-    answer:
-      'Create an account, send an enquiry for the machines you are interested in, and our team will prepare a quotation for you to review.',
-  },
-  {
-    question: 'How do I pay?',
-    answer:
-      'After you accept a quotation and confirm your order, you can pay with Fonepay QR from your account.',
-  },
-  {
-    question: 'Do you deliver and install the machine?',
-    answer:
-      'Yes. Once your order is confirmed, we arrange delivery and installation, and you can follow the progress in your account.',
-  },
-]
+import { contactFaqs } from '../../../../config/seo'
 
 function ContactFaq() {
   return (
@@ -26,7 +9,7 @@ function ContactFaq() {
       </h2>
 
       <div className="mt-6 divide-y divide-line border border-line bg-card">
-        {faqs.map(({ question, answer }) => (
+        {contactFaqs.map(({ question, answer }) => (
           <details key={question} className="group p-5">
             <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-medium text-fg [&::-webkit-details-marker]:hidden">
               {question}

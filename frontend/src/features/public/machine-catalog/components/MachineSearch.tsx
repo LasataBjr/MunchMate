@@ -18,7 +18,7 @@ function MachineSearch({ value, onChange }: MachineSearchProps) {
         onChange={(event) => onChange(event.target.value)}
         placeholder="Search by name or model"
         aria-label="Search machines"
-        className="w-full rounded-md border border-line bg-card py-2.5 pl-9 pr-3 text-sm text-fg placeholder:text-fg-muted focus:border-brand-red focus:outline-none focus:ring-2 focus:ring-brand-red/20"
+        className="min-h-11 w-full rounded-md border border-line bg-card py-2.5 pl-9 pr-3 text-base text-fg placeholder:text-fg-muted focus:border-accent sm:text-sm"
       />
     </div>
   )

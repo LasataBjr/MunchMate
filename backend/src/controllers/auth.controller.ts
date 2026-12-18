@@ -1,15 +1,18 @@
 
 import type { Request, Response } from "express";
+import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import bcrypt from "bcryptjs"; 
 import { db } from "../database/connection.js";
 import jwt from "jsonwebtoken";
 import { env } from "../config/env.js";
+import { adminMfaEnrollment, verifyAdminMfa } from "../services/admin-mfa.service.js";
 
 // Define the expected login request data
 const loginSchema = z.object({
   email: z.string().trim().email("Please provide a valid email"),
   password: z.string().min(1, "Password is required"),
+  code: z.string().regex(/^\d{6}$/).optional(),
 });
 
 export async function login(req: Request, res: Response) {
@@ -25,7 +28,7 @@ export async function login(req: Request, res: Response) {
             });
         }
 
-        const { email, password } = result.data;
+        const { email, password, code } = result.data;
 
             // Find user and role in SQLite
             const user = db.prepare(`
@@ -70,16 +73,30 @@ export async function login(req: Request, res: Response) {
                 });
             }
             
+            const enrollment = user.role === "Admin" ? adminMfaEnrollment(user.id) : undefined;
+            if (user.role === "Admin" && !enrollment && env.NODE_ENV === "production") {
+                return res.status(403).json({ success: false, message: "Ask the server owner to set up your authenticator before signing in." });
+            }
+            if (enrollment && (!code || !verifyAdminMfa(user.id, enrollment.encrypted_secret, code))) {
+                return res.status(401).json({
+                    success: false,
+                    code: "ADMIN_MFA_REQUIRED",
+                    message: code ? "Enter a fresh code from your authenticator." : "Enter the code from your authenticator.",
+                });
+            }
+
             // Create JWT token
             const token = jwt.sign(
                 {
                     userId: user.id,
                     role: user.role,
                     tokenVersion: user.token_version,
+                    mfa: Boolean(enrollment),
                 },
                 env.JWT_SECRET,
                 {
                     expiresIn: "1h",
+                    jwtid: randomUUID(),
                 }
             );
 

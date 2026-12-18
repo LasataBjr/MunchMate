@@ -106,6 +106,7 @@ async function postJson<T>(operation: FonepayOperation, url: string, payload: Re
       Accept: "application/json",
     },
     body: JSON.stringify(payload),
+    redirect: "error",
     signal: AbortSignal.timeout(15000),
   });
 

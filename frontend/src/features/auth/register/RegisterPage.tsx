@@ -1,5 +1,5 @@
 import { useState, type FormEventHandler } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { isAxiosError } from 'axios'
 import { Building2, User } from 'lucide-react'
 
@@ -9,6 +9,7 @@ import Button from '../../../components/ui/Button'
 import Input from '../../../components/ui/Input'
 import PasswordInput from '../../../components/ui/PasswordInput'
 import { usePageTitle } from '../../../utils/usePageTitle'
+import { customerReturnPath } from '../customerReturnPath'
 
 type CustomerType = 'individual' | 'company'
 
@@ -21,6 +22,7 @@ function RegisterPage() {
   usePageTitle("Create account");
   const { register } = useAuth()
   const navigate = useNavigate()
+  const { state } = useLocation()
 
   const [customerType, setCustomerType] = useState<CustomerType>('individual')
   const [name, setName] = useState('')
@@ -77,7 +79,7 @@ function RegisterPage() {
         return
       }
 
-      navigate('/customer', { replace: true })
+      navigate(customerReturnPath(state), { replace: true })
     } catch (err) {
       if (isAxiosError(err)) {
         const status = err.response?.status
@@ -271,7 +273,7 @@ function RegisterPage() {
 
       <p className="mt-8 text-center text-sm text-fg-muted">
         Already have an account?{' '}
-        <Link to="/login" className="font-semibold text-accent hover:underline">
+        <Link to="/login" state={state} className="font-semibold text-accent hover:underline">
           Log in
         </Link>
       </p>

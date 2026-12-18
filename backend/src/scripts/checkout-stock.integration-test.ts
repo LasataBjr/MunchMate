@@ -108,12 +108,16 @@ try {
     .run(first.payment.id);
   await reconcilePendingFonepayPayment();
   assert.equal((db.prepare("SELECT status FROM payments WHERE id = ?").get(first.payment.id) as { status: string }).status, "expired");
+  const expired = await checkFonepayPaymentStatus(first.payment.id, a.customerId);
+  assert.ok(expired.success && expired.paymentStatus === "expired");
   const next = await requestQr(b);
   assert.ok(next.success);
 
   providerStatus = "success";
   const paid = await checkFonepayPaymentStatus(next.payment.id, b.customerId);
   assert.ok(paid.success && paid.paymentStatus === "successful");
+  const repeated = await checkFonepayPaymentStatus(next.payment.id, b.customerId);
+  assert.ok(repeated.success && repeated.alreadyProcessed);
   assert.deepEqual(db.prepare("SELECT order_id FROM inventory_reservations").all(), [{ order_id: b.orderId }]);
   assert.deepEqual(await requestQr(a), { success: false, code: "OUT_OF_STOCK" });
 

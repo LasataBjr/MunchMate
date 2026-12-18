@@ -7,7 +7,9 @@ import { useBusinessSettings } from "../../../../app/providers/BusinessSettingsC
 import { siteInfo } from "../../../../config/site";
 
 function ContactInformation() {
-  const { business, loading, error } = useBusinessSettings();
+  const { business, loading, error, refreshBusiness } = useBusinessSettings();
+  const phone = business?.business_phone?.trim() || siteInfo.phone;
+  const email = business?.business_email?.trim() || siteInfo.email;
 
   const rows = [
     {
@@ -19,18 +21,14 @@ function ContactInformation() {
     {
       icon: Phone,
       title: "Phone",
-      value: business?.business_phone ?? "",
-      href: business?.business_phone
-        ? `tel:${business.business_phone.replace(/\s/g, "")}`
-        : undefined,
+      value: phone,
+      href: phone ? `tel:${phone.replace(/\s/g, "")}` : undefined,
     },
     {
       icon: Mail,
       title: "Email",
-      value: business?.business_email ?? "",
-      href: business?.business_email
-        ? `mailto:${business.business_email}`
-        : undefined,
+      value: email,
+      href: email ? `mailto:${email}` : undefined,
     },
     {
       icon: Clock,
@@ -46,16 +44,19 @@ function ContactInformation() {
         Contact information
       </h2>
 
-      {loading && (
-        <p className="mt-4 text-sm text-fg-muted">
+      {loading && rows.length === 0 && (
+        <p role="status" className="mt-4 text-sm text-fg-muted">
           Loading contact information...
         </p>
       )}
 
-      {!loading && error && (
-        <p role="alert" className="mt-4 text-sm text-danger">
-          Contact information is temporarily unavailable.
-        </p>
+      {!loading && error && rows.length === 0 && (
+        <div className="mt-4 text-sm">
+          <p role="alert" className="text-danger">Contact information is temporarily unavailable.</p>
+          <button type="button" className="mt-2 font-semibold text-accent underline" onClick={() => void refreshBusiness()}>
+            Retry contact details
+          </button>
+        </div>
       )}
 
       {!loading && !error && rows.length === 0 && (
@@ -64,7 +65,7 @@ function ContactInformation() {
         </p>
       )}
 
-      {!loading && !error && rows.length > 0 && (
+      {rows.length > 0 && (
         <ul className="mt-6 space-y-3">
           {rows.map(({ icon: Icon, title, value, href }) => (
             <li
@@ -75,7 +76,7 @@ function ContactInformation() {
                 <Icon className="h-5 w-5" aria-hidden="true" />
               </span>
 
-              <div>
+              <div className="min-w-0 break-words">
                 <p className="font-medium text-fg">{title}</p>
                 {href ? (
                   <a href={href} className="text-sm text-accent hover:underline">

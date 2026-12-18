@@ -19,6 +19,7 @@ export default function AccountDropdown() {
   const { user, logout } = useAuth()
   const [open, setOpen] = useState(false)
   const [pending, setPending] = useState(false)
+  const [logoutError, setLogoutError] = useState(false)
 
   const root = useRef<HTMLDivElement>(null)
   const toggle = useRef<HTMLButtonElement>(null)
@@ -60,16 +61,15 @@ export default function AccountDropdown() {
 
   async function signOut() {
     setPending(true)
+    setLogoutError(false)
 
     try {
       await logout()
+      setOpen(false)
     } catch {
-      window.alert(
-        'Could not confirm sign-out. Refresh the page to check your session.',
-      )
+      setLogoutError(true)
     } finally {
       setPending(false)
-      setOpen(false)
     }
   }
 
@@ -79,7 +79,6 @@ export default function AccountDropdown() {
         type="button"
         ref={toggle}
         aria-expanded={open}
-        aria-haspopup="true"
         aria-label="Open account menu"
         onClick={() => setOpen((value) => !value)}
         className={buttonStyles({
@@ -138,6 +137,7 @@ export default function AccountDropdown() {
             <LogOut size={16} aria-hidden="true" />
             {pending ? 'Logging out…' : 'Log out'}
           </button>
+          {logoutError && <p role="alert" className="px-3 py-2 text-xs text-danger">Couldn’t log out. Try again.</p>}
         </div>
       )}
     </div>

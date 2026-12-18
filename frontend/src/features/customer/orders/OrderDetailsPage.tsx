@@ -341,12 +341,18 @@ export default function OrderDetailsPage() {
             </ul>
 
             <Link
-              to="/customer/payments"
+              to={due ? `/customer/payments?order=${order.id}` : '/customer/payments'}
               className={`${buttonStyles({ variant: due ? 'primary' : 'secondary' })} mt-5 w-full`}
             >
-              {due ? 'Go to payments' : 'View payments'}
+              {due ? 'Pay for this order' : 'View payments'}
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
+            {order.payment_status === 'paid' && order.status !== 'cancelled' && (
+              <Link to="/customer/deliveries" className={`${buttonStyles({ variant: 'secondary' })} mt-2 w-full`}>
+                Track delivery
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+            )}
           </section>
         </aside>
       </div>

@@ -27,6 +27,7 @@ const orderStatuses = {
 const paymentStatuses = {
   unpaid: { label: 'Unpaid', tone: 'danger', hint: 'Payment is needed to continue with this order.' },
   pending: { label: 'Payment pending', tone: 'warning', hint: 'Your payment has not been confirmed yet.' },
+  partially_paid: { label: 'Partially paid', tone: 'warning', hint: 'Your advance payment was received. The balance is still due.' },
   paid: { label: 'Paid', tone: 'success', hint: 'Payment received. Thank you.' },
   partially_refunded: { label: 'Partly refunded', tone: 'warning', hint: 'Part of this payment was refunded.' },
   refunded: { label: 'Refunded', tone: 'neutral', hint: 'This payment was refunded.' },
@@ -62,7 +63,9 @@ export function matchesOrderFilter(order: { status: string }, filter: OrderFilte
 export function needsPayment(order: { status: string; payment_status: string }): boolean {
   return (
     order.status !== 'cancelled' &&
-    (order.payment_status === 'unpaid' || order.payment_status === 'pending')
+    (order.payment_status === 'unpaid' ||
+      order.payment_status === 'pending' ||
+      order.payment_status === 'partially_paid')
   )
 }
 

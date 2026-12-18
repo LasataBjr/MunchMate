@@ -36,3 +36,17 @@ export const changePasswordRateLimiter = rateLimit({
     message: "Too many password change attempts. Please try again later.",
   },
 });
+
+function customerSubmissionLimiter(limit: number) {
+  return rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit,
+    keyGenerator: (_req, res) => String(res.locals.authUser.id),
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+    message: { success: false, message: "Too many submissions. Please try again in 15 minutes." },
+  });
+}
+
+export const contactRateLimiter = customerSubmissionLimiter(4);
+export const enquiryRateLimiter = customerSubmissionLimiter(8);

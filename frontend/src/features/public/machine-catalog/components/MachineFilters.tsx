@@ -14,7 +14,7 @@ function MachineFilters({ categories, value, onChange }: MachineFiltersProps) {
         value={value}
         onChange={(event) => onChange(event.target.value)}
         aria-label="Filter machines by category"
-        className="w-full appearance-none rounded-md border border-line bg-card py-2.5 pl-3 pr-9 text-sm text-fg focus:border-brand-red focus:outline-none focus:ring-2 focus:ring-brand-red/20"
+        className="min-h-11 w-full appearance-none rounded-md border border-line bg-card py-2.5 pl-3 pr-9 text-base text-fg focus:border-accent sm:text-sm"
       >
         <option value="all">All categories</option>
         {categories.map((category) => (
